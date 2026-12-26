@@ -4,7 +4,8 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="bc5c432d-07c9-461e-b7c7-5b95ef8a8fa8" name="Changes" comment="Свип-дурак">
+    <list default="true" id="bc5c432d-07c9-461e-b7c7-5b95ef8a8fa8" name="Changes" comment="Свип-дурак Метка веса вынесена на стол">
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/sweep_durak.py" beforeDir="false" afterPath="$PROJECT_DIR$/sweep_durak.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
@@ -127,7 +128,15 @@
       <option name="project" value="LOCAL" />
       <updated>1798271982422</updated>
     </task>
-    <option name="localTasksCounter" value="9" />
+    <task id="LOCAL-00009" summary="Свип-дурак Метка веса вынесена на стол">
+      <option name="closed" value="true" />
+      <created>1798272505276</created>
+      <option name="number" value="00009" />
+      <option name="presentableId" value="LOCAL-00009" />
+      <option name="project" value="LOCAL" />
+      <updated>1798272505276</updated>
+    </task>
+    <option name="localTasksCounter" value="10" />
     <servers />
   </component>
   <component name="Vcs.Log.Tabs.Properties">
@@ -150,6 +159,7 @@
     <MESSAGE value="Японский джокер Полные правила" />
     <MESSAGE value="Добавил Интуицию в лаунчер" />
     <MESSAGE value="Свип-дурак" />
-    <option name="LAST_COMMIT_MESSAGE" value="Свип-дурак" />
+    <MESSAGE value="Свип-дурак Метка веса вынесена на стол" />
+    <option name="LAST_COMMIT_MESSAGE" value="Свип-дурак Метка веса вынесена на стол" />
   </component>
 </project>

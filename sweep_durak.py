@@ -134,7 +134,6 @@ class SweepDurakApp:
         tk.Button(top, text="Сохранить", command=self.save_game).pack(side="right", padx=2)
         tk.Button(top, text="Загрузить", command=self.load_game).pack(side="right", padx=2)
 
-        # настройки анимации
         tk.Button(top, text="Применить", command=self.apply_anim_settings).pack(side="right", padx=4)
         self.pause_var = tk.StringVar(value=str(self.anim_pause))
         tk.Entry(top, textvariable=self.pause_var, width=5).pack(side="right")
@@ -143,7 +142,6 @@ class SweepDurakApp:
         tk.Entry(top, textvariable=self.delay_var, width=5).pack(side="right")
         tk.Label(top, text="Шаг:").pack(side="right", padx=(8, 2))
 
-        # настройка числа сдач
         self.deals_var = tk.StringVar(value=str(self.max_deals))
         tk.Entry(top, textvariable=self.deals_var, width=4).pack(side="right")
         tk.Label(top, text="Сдач:").pack(side="right", padx=(8, 2))
@@ -212,9 +210,6 @@ class SweepDurakApp:
         self.score_label.config(
             text="   |   ".join(f"{NAMES[i]}: {self.scores[i]}" for i in range(4))
         )
-
-    def update_weight_label(self):
-        pass
 
     # ---------- Игра ----------
     def new_game(self):
@@ -296,7 +291,11 @@ class SweepDurakApp:
                                 text=f"Резерв: {len(self.reserve)}",
                                 fill="white", anchor="nw",
                                 font=("TkDefaultFont", 9))
-        # вес выделенных карт — под «Резерв»
+        self.canvas.create_text(CANVAS_W - 10, 10,
+                                text=f"Этап: {self.deal_stage}   Сдача: {self.deal_index + 1}/{self.max_deals}",
+                                fill="white", anchor="ne",
+                                font=("TkDefaultFont", 9))
+
         w_sel = 0
         if self.selected_hand is not None:
             w_sel += card_weight(self.hands[0][self.selected_hand])
@@ -307,10 +306,6 @@ class SweepDurakApp:
                                     text=f"Вес выделенных: {w_sel}",
                                     fill="#ffe082", anchor="nw",
                                     font=("TkDefaultFont", 10, "bold"))
-        self.canvas.create_text(CANVAS_W - 10, 10,
-                                text=f"Этап: {self.deal_stage}   Сдача: {self.deal_index + 1}/{self.max_deals}",
-                                fill="white", anchor="ne",
-                                font=("TkDefaultFont", 9))
 
         for i, (x, y) in enumerate(self.table_positions()):
             self.draw_card(x, y, self.table[i], highlight=(i in self.selected_table))
@@ -366,7 +361,6 @@ class SweepDurakApp:
             else:
                 self.selected_hand = hi
             self.draw()
-            self.update_weight_label()
             self.update_player_ui()
             return
 
@@ -377,7 +371,6 @@ class SweepDurakApp:
             else:
                 self.selected_table.append(ti)
             self.draw()
-            self.update_weight_label()
             self.update_player_ui()
             return
 
@@ -576,15 +569,16 @@ class SweepDurakApp:
             hand_card = self.hands[p][hi]
             table_cards = [self.table[i] for i in ti]
 
-            def step_select_hand():
+            def step_show():
                 self.hands[p].pop(hi)
                 self.table.append(hand_card)
+                self.selected_table = [len(self.table) - 1]
 
             def step_select_table():
-                self.selected_table = [i for i in ti]
+                self.selected_table = list(ti) + [len(self.table) - 1]
 
             def step_take():
-                for idx in sorted(ti, reverse=True):
+                for idx in sorted(list(ti) + [len(self.table) - 1], reverse=True):
                     self.table.pop(idx)
                 w = card_weight(hand_card) + sum(card_weight(c) for c in table_cards)
                 self.scores[p] += w
@@ -605,19 +599,23 @@ class SweepDurakApp:
                     return
                 self.next_turn()
 
-            self._schedule_steps([step_select_hand, step_select_table, step_take])
+            self._schedule_steps([step_show, step_select_table, step_take])
         else:
             hand = self.hands[p]
             hi = min(range(len(hand)), key=lambda i: card_weight(hand[i]))
             card = hand[hi]
 
-            def step_discard():
+            def step_show():
                 self.hands[p].pop(hi)
                 self.table.append(card)
+                self.selected_table = [len(self.table) - 1]
+
+            def step_discard():
+                self.selected_table = []
                 self.log_msg(f"{NAMES[p]} сбрасывает: {self.card_str(card)}")
                 self.next_turn()
 
-            self._schedule_steps([step_discard])
+            self._schedule_steps([step_show, step_discard])
 
     # ---------- Сохранение / загрузка ----------
     def serialize_state(self):
@@ -677,7 +675,6 @@ class SweepDurakApp:
 
         self.update_score()
         self.draw()
-        self.update_weight_label()
         self.update_player_ui()
         self.log_msg("Игра загружена")
 
