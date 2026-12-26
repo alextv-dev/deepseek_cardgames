@@ -51,13 +51,13 @@ class Launcher:
     def start_king(self):
         from king import KingApp
         self._clear()
-        self.root.title("Кинг")
+        self.root.title("👑 Кинг")
         KingApp(self.root, on_exit=self.build)
 
     def start_durak(self):
         from sweep_durak import SweepDurakApp
         self._clear()
-        self.root.title("Свип-дурак")
+        self.root.title("🧹 Свип-дурак")
         SweepDurakApp(self.root, on_exit=self.build)
 
     def start_joker(self):

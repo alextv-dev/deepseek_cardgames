@@ -4,9 +4,8 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="bc5c432d-07c9-461e-b7c7-5b95ef8a8fa8" name="Changes" comment="Cards.py - динамические пути">
+    <list default="true" id="bc5c432d-07c9-461e-b7c7-5b95ef8a8fa8" name="Changes" comment="Кинг - вернул потеряный фрагмент файла">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/king.py" beforeDir="false" afterPath="$PROJECT_DIR$/king.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/main.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
@@ -163,7 +162,15 @@
       <option name="project" value="LOCAL" />
       <updated>1798274337214</updated>
     </task>
-    <option name="localTasksCounter" value="13" />
+    <task id="LOCAL-00013" summary="Кинг - вернул потеряный фрагмент файла">
+      <option name="closed" value="true" />
+      <created>1798275570005</created>
+      <option name="number" value="00013" />
+      <option name="presentableId" value="LOCAL-00013" />
+      <option name="project" value="LOCAL" />
+      <updated>1798275570005</updated>
+    </task>
+    <option name="localTasksCounter" value="14" />
     <servers />
   </component>
   <component name="Vcs.Log.Tabs.Properties">
@@ -190,6 +197,7 @@
     <MESSAGE value="Свип-дурак Пошаговая анимация" />
     <MESSAGE value="Кинг Правки" />
     <MESSAGE value="Cards.py - динамические пути" />
-    <option name="LAST_COMMIT_MESSAGE" value="Cards.py - динамические пути" />
+    <MESSAGE value="Кинг - вернул потеряный фрагмент файла" />
+    <option name="LAST_COMMIT_MESSAGE" value="Кинг - вернул потеряный фрагмент файла" />
   </component>
 </project>
