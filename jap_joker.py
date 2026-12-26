@@ -44,6 +44,7 @@ class JokerApp:
         self.root = root
         self.on_exit = on_exit
         self.root.title("Японский джокер")
+        self.root.geometry("1100x920")
 
         self.target = 11
         self.scores = [0, 0]
@@ -475,12 +476,24 @@ class JokerApp:
 
         if self.trump is not None:
             self.canvas.create_text(10, 10, text=f"Козырь: {self.trump}",
-                                    fill="#ffe082", anchor="nw",
-                                    font=("TkDefaultFont", 11, "bold"))
+                                    fill="#ff9800", anchor="nw",
+                                    font=("TkDefaultFont", 13, "bold"))
         elif self.phase == "play":
             self.canvas.create_text(10, 10, text="Козырь: нет",
-                                    fill="#ffe082", anchor="nw",
-                                    font=("TkDefaultFont", 11, "bold"))
+                                    fill="#ff9800", anchor="nw",
+                                    font=("TkDefaultFont", 13, "bold"))
+
+        # счётчик взяток
+        my_tricks = sum(1 for w, _ in self.tricks if w == 0)
+        tanuki_tricks = sum(1 for w, _ in self.tricks if w == 1)
+        # плюс текущая взятка (если на столе есть карты)
+        for p, _ in self.table:
+            if p == 0:
+                my_tricks += 0  # ещё не разыграна
+        self.canvas.create_text(10, 34,
+                                text=f"Взятки: Вы {my_tricks} / Тануки {tanuki_tricks}",
+                                fill="#ffffff", anchor="nw",
+                                font=("TkDefaultFont", 11, "bold"))
 
         # стол
         if self.table:
@@ -554,6 +567,6 @@ class JokerApp:
 
 if __name__ == "__main__":
     root = tk.Tk()
-    root.geometry("1100x820")
+    root.geometry("1100x920")
     app = JokerApp(root)
     root.mainloop()
