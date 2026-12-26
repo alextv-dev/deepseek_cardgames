@@ -49,7 +49,6 @@ class IntuitionAnimalsApp:
     def __init__(self, root, on_exit=None):
         self.root = root
         self.on_exit = on_exit
-        self.root.title("🐘 Интуиция")
         self.root.geometry("1100x820")
         self.root.title("🐘 Интуиция")
 

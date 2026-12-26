@@ -71,6 +71,7 @@ class KingApp:
     def __init__(self, root, on_exit=None):
         self.root = root
         self.on_exit = on_exit
+        self.root.geometry("1100x820")
         self.root.title("Кинг — модифицированный")
 
         self.names = ["Вы", "Нарада", "Нанди"]
@@ -105,7 +106,7 @@ class KingApp:
         self.dealer = (self.pick_first_chooser() - 1) % 3
         self.new_deal()
 
-        self.root.bind("<Configure>", lambda e: self.draw() if e.widget is self.root else None)
+        #self.root.bind("<Configure>", lambda e: self.draw() if e.widget is self.root else None)
 
     # ---------- UI ----------
     def _build_ui(self):

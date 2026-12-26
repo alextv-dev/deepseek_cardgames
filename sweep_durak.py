@@ -94,6 +94,7 @@ class SweepDurakApp:
     def __init__(self, root, on_exit=None):
         self.root = root
         self.on_exit = on_exit
+        self.root.geometry("1100x820")
         self.root.title("Sweep Durak")
 
         self.scores = [0, 0, 0, 0]
