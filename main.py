@@ -2,9 +2,8 @@ import tkinter as tk
 
 WINDOW_W = 1100
 WINDOW_H = 820
-
 LAUNCHER_W = 420
-LAUNCHER_H = 380
+LAUNCHER_H = 400
 
 
 class Launcher:
@@ -19,57 +18,59 @@ class Launcher:
         self.build()
 
     def build(self):
-        for w in self.frame.winfo_children():
+        for w in self.root.winfo_children():
             w.destroy()
         self.root.title("Карточные игры")
         self.root.geometry(f"{LAUNCHER_W}x{LAUNCHER_H}")
+        self.frame = tk.Frame(self.root)
+        self.frame.pack(fill="both", expand=True)
+
         tk.Label(self.frame, text="Выберите игру",
-                 font=("TkDefaultFont", 16, "bold")).pack(pady=(24, 14))
+                 font=("TkDefaultFont", 16, "bold")).pack(pady=(20, 12))
         tk.Button(self.frame, text="Кинг", width=24, height=2,
                   font=("TkDefaultFont", 12),
-                  command=self.start_king).pack(pady=4)
+                  command=self.start_king).pack(pady=3)
         tk.Button(self.frame, text="Свип-дурак", width=24, height=2,
                   font=("TkDefaultFont", 12),
-                  command=self.start_durak).pack(pady=4)
-        tk.Button(self.frame, text="Японский джокер", width=24, height=2,
+                  command=self.start_durak).pack(pady=3)
+        tk.Button(self.frame, text="🃏 Японский джокер", width=24, height=2,
                   font=("TkDefaultFont", 12),
-                  command=self.start_joker).pack(pady=4)
+                  command=self.start_joker).pack(pady=3)
+        tk.Button(self.frame, text="🐘 Интуиция", width=24, height=2,
+                  font=("TkDefaultFont", 12),
+                  command=self.start_intuition).pack(pady=3)
         tk.Button(self.frame, text="Выход", width=24, height=2,
                   font=("TkDefaultFont", 12),
-                  command=self.root.destroy).pack(pady=(14, 0))
+                  command=self.root.destroy).pack(pady=(12, 0))
 
-    def _open_game(self, cls, title):
-        if self.game_window is not None and self.game_window.winfo_exists():
-            self.game_window.destroy()
-        self.root.withdraw()
-        win = tk.Toplevel(self.root)
-        win.title(title)
-        win.geometry(f"{WINDOW_W}x{WINDOW_H}")
-        win.protocol("WM_DELETE_WINDOW", lambda: self._close_game(win))
-        self.game_window = win
-
-        def on_exit():
-            self._close_game(win)
-
-        cls(win, on_exit=on_exit)
-
-    def _close_game(self, win):
-        if win.winfo_exists():
-            win.destroy()
-        self.game_window = None
-        self.root.deiconify()
+    def _clear(self):
+        for w in self.root.winfo_children():
+            w.destroy()
+        self.root.unbind("<Configure>")
 
     def start_king(self):
         from king import KingApp
-        self._open_game(KingApp, "Кинг")
+        self._clear()
+        self.root.title("Кинг")
+        KingApp(self.root, on_exit=self.build)
 
     def start_durak(self):
         from sweep_durak import SweepDurakApp
-        self._open_game(SweepDurakApp, "Свип-дурак")
+        self._clear()
+        self.root.title("Свип-дурак")
+        SweepDurakApp(self.root, on_exit=self.build)
 
     def start_joker(self):
         from jap_joker import JokerApp
-        self._open_game(JokerApp, "Японский джокер")
+        self._clear()
+        self.root.title("🃏 Японский джокер")
+        JokerApp(self.root, on_exit=self.build)
+
+    def start_intuition(self):
+        from intuition_animals import IntuitionAnimalsApp
+        self._clear()
+        self.root.title("🐘 Интуиция")
+        IntuitionAnimalsApp(self.root, on_exit=self.build)
 
 
 if __name__ == "__main__":

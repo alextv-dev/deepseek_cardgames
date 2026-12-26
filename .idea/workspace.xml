@@ -4,9 +4,10 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="bc5c432d-07c9-461e-b7c7-5b95ef8a8fa8" name="Changes" comment="Японский джокер Счётчик взяток">
+    <list default="true" id="bc5c432d-07c9-461e-b7c7-5b95ef8a8fa8" name="Changes" comment="Японский джокер Полные правила">
+      <change afterPath="$PROJECT_DIR$/intuition_animals.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/jap_joker.py" beforeDir="false" afterPath="$PROJECT_DIR$/jap_joker.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/main.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -104,7 +105,15 @@
       <option name="project" value="LOCAL" />
       <updated>1798267942453</updated>
     </task>
-    <option name="localTasksCounter" value="6" />
+    <task id="LOCAL-00006" summary="Японский джокер Полные правила">
+      <option name="closed" value="true" />
+      <created>1798269072448</created>
+      <option name="number" value="00006" />
+      <option name="presentableId" value="LOCAL-00006" />
+      <option name="project" value="LOCAL" />
+      <updated>1798269072448</updated>
+    </task>
+    <option name="localTasksCounter" value="7" />
     <servers />
   </component>
   <component name="Vcs.Log.Tabs.Properties">
@@ -124,6 +133,7 @@
     <MESSAGE value="Японский джокер" />
     <MESSAGE value="Японский джокер правки интерфейса" />
     <MESSAGE value="Японский джокер Счётчик взяток" />
-    <option name="LAST_COMMIT_MESSAGE" value="Японский джокер Счётчик взяток" />
+    <MESSAGE value="Японский джокер Полные правила" />
+    <option name="LAST_COMMIT_MESSAGE" value="Японский джокер Полные правила" />
   </component>
 </project>
