@@ -79,7 +79,7 @@ class KingApp:
         self.total_deals = 0
         self.max_deals = 27
 
-        self.rules_variant = "alt"
+        self.rules_variant = "classic"
         self.first_chooser_setting = "Случайно"
 
         self.dealer = 0
@@ -120,7 +120,7 @@ class KingApp:
         settings.pack(fill="x")
 
         tk.Label(settings, text="Правила:", font=("TkDefaultFont", 10)).pack(side="left")
-        self.variant_var = tk.StringVar(value="Альтернатива")
+        self.variant_var = tk.StringVar(value="Классика")
         self.variant_menu = tk.OptionMenu(settings, self.variant_var,
                                           "Классика", "Альтернатива",
                                           command=self.on_variant_change)
@@ -479,9 +479,11 @@ class KingApp:
                     break
             if king_idx is None:
                 return False
+            if self.rules_variant == "classic":
+                return True
             if king_idx == len(self.tricks) - 1:
                 return self.trick_no == 10
-            return True
+            return len(self.tricks) > king_idx + 1
         return False
 
     def trick_winner(self):
@@ -816,49 +818,4 @@ class KingApp:
             else:
                 step = 26
                 x0 = w // 2 - (count - 1) * step // 2 - cw // 2
-                y0 = 30
-                for k in range(count):
-                    cards.draw_back(self.canvas, x0 + k * step, y0, cw, ch)
-
-        hand = self.hands[0]
-        n = len(hand)
-        if n:
-            total_w = n * (cw + 4)
-            x0 = (w - total_w) // 2
-            y0 = h - ch - 30
-            for k, card in enumerate(hand):
-                cx = x0 + k * (cw + 4)
-                hover = (getattr(self, "hover_index", None) == k)
-                cards.draw_card(self.canvas, cx, y0, card[0], SUIT_FILE[card[1]],
-                                cw, ch, highlight=hover)
-
-    def on_motion(self, event):
-        if self.phase != "play" and not (self.phase == "discard" and self.declarer == 0):
-            return
-        idx = self.card_at(event.x, event.y, self.hands[0], bottom=True)
-        if idx != getattr(self, "hover_index", None):
-            self.hover_index = idx
-            self.draw()
-
-    def card_at(self, x, y, hand, bottom=False):
-        if not hand:
-            return None
-        w = max(self.canvas.winfo_width(), 800)
-        h = max(self.canvas.winfo_height(), 520)
-        cw, ch = CARD_W, CARD_H
-        n = len(hand)
-        total_w = n * (cw + 4)
-        x0 = (w - total_w) // 2
-        y0 = h - ch - 30
-        for k in range(n):
-            cx = x0 + k * (cw + 4)
-            if cx <= x <= cx + cw and y0 <= y <= y0 + ch:
-                return k
-        return None
-
-
-if __name__ == "__main__":
-    root = tk.Tk()
-    root.geometry("1100x820")
-    app = KingApp(root)
-    root.mainloop()
+                y0
