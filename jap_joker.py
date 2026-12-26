@@ -54,6 +54,7 @@ class JokerApp:
         self.stacks = [[], []]
         self.remaining_deck = []
         self.trump = None
+        self.named_suit = None
         self.first_player = random.randrange(2)
         self.leader = None
         self.turn = None
@@ -65,6 +66,9 @@ class JokerApp:
 
         self.selected_stack = None
         self.selected_hand = None
+        self._pending_joker = None
+        self._suit_buttons = []
+        self._trump_buttons = []
 
         self._build_ui()
         self.new_deal()
@@ -139,9 +143,11 @@ class JokerApp:
         self.tricks = []
         self.trick_no = 0
         self.trump = None
+        self.named_suit = None
         self.first_trick = True
         self.selected_hand = None
         self.selected_stack = None
+        self._pending_joker = None
         self.btn_play.config(state="disabled")
 
         fp = self.first_player
@@ -164,7 +170,7 @@ class JokerApp:
             self.root.after(500, lambda: self.choose_trump(suit))
 
     def show_trump_buttons(self):
-        for w in getattr(self, "_trump_buttons", []):
+        for w in self._trump_buttons:
             w.destroy()
         self._trump_buttons = []
         frame = tk.Frame(self.root)
@@ -177,7 +183,7 @@ class JokerApp:
                   command=lambda: self.choose_trump(None)).pack(side="left", padx=6)
 
     def choose_trump(self, suit):
-        for w in getattr(self, "_trump_buttons", []):
+        for w in self._trump_buttons:
             w.destroy()
         self._trump_buttons = []
 
@@ -211,6 +217,7 @@ class JokerApp:
             return
         self.selected_hand = None
         self.selected_stack = None
+        self._pending_joker = None
         self.btn_play.config(state="disabled")
         if self.turn == 0:
             self.set_actions("Ваш ход — выберите карту и нажмите «Ходить»")
@@ -219,36 +226,46 @@ class JokerApp:
             self.set_actions("Ходит Тануки…")
             self.root.after(400, self.computer_move)
 
+    def is_first_trick_hand_only(self, player):
+        return self.first_trick and self.trick_no == 0
+
     def legal_cards(self, player):
         cards_list = []
         for i, c in enumerate(self.hands[player]):
             cards_list.append(("hand", i, c))
-        for si, st in enumerate(self.stacks[player]):
-            if st:
-                cards_list.append((("stack", si), 0, st[0]))
+        if not self.is_first_trick_hand_only(player):
+            for si, st in enumerate(self.stacks[player]):
+                if st:
+                    cards_list.append((("stack", si), 0, st[0]))
         return cards_list
 
-    def is_first_trick_hand_only(self, player):
-        return self.first_trick and self.trick_no == 0
-
     def playable(self, player):
-        all_cards = self.legal_cards(player)
-        if self.is_first_trick_hand_only(player):
-            all_cards = [x for x in all_cards if x[0] == "hand"]
+        legal = self.legal_cards(player)
         if not self.table:
-            return all_cards
-        lead_suit = self.table[0][1][1]
-        lead_joker = is_joker(self.table[0][1])
-        if lead_joker:
-            return all_cards
-        in_suit = [x for x in all_cards if x[2][1] == lead_suit and not is_joker(x[2])]
+            return legal
+        lead_card = self.table[0][1]
+        if is_joker(lead_card):
+            ns = self.named_suit
+            if ns is None:
+                return legal
+            in_suit = [x for x in legal if x[2][1] == ns and not is_joker(x[2])]
+            if in_suit:
+                best = max(in_suit, key=lambda x: RANK_VALUE[x[2][0]])
+                return [best]
+            if self.trump is not None:
+                trumps = [x for x in legal if x[2][1] == self.trump and not is_joker(x[2])]
+                if trumps:
+                    return trumps
+            return legal
+        lead_suit = lead_card[1]
+        in_suit = [x for x in legal if x[2][1] == lead_suit and not is_joker(x[2])]
         if in_suit:
             return in_suit
         if self.trump is not None:
-            trumps = [x for x in all_cards if x[2][1] == self.trump]
+            trumps = [x for x in legal if x[2][1] == self.trump and not is_joker(x[2])]
             if trumps:
                 return trumps
-        return all_cards
+        return legal
 
     def on_click(self, event):
         if self.phase == "wait_clear":
@@ -335,7 +352,44 @@ class JokerApp:
         self.selected_hand = None
         self.selected_stack = None
         self.btn_play.config(state="disabled")
+        if is_joker(card):
+            self.ask_named_suit(card, source)
+            return
         self.play_card(0, source, card)
+
+    def ask_named_suit(self, card, source):
+        self._pending_joker = (card, source)
+        self.set_actions("Выберите масть для джокера:")
+        self.show_suit_buttons()
+
+    def show_suit_buttons(self):
+        for w in self._suit_buttons:
+            w.destroy()
+        self._suit_buttons = []
+        frame = tk.Frame(self.root)
+        frame.pack(fill="x", padx=8, pady=(0, 4))
+        self._suit_buttons.append(frame)
+        for s in SUITS:
+            tk.Button(frame, text=s, width=4, font=("TkDefaultFont", 14, "bold"),
+                      command=lambda suit=s: self.choose_named_suit(suit)).pack(side="left", padx=2)
+        tk.Button(frame, text="Отмена", command=self.cancel_named_suit).pack(side="left", padx=6)
+
+    def choose_named_suit(self, suit):
+        for w in self._suit_buttons:
+            w.destroy()
+        self._suit_buttons = []
+        self.named_suit = suit
+        card, source = self._pending_joker
+        self._pending_joker = None
+        self.set_actions("")
+        self.play_card(0, source, card)
+
+    def cancel_named_suit(self):
+        for w in self._suit_buttons:
+            w.destroy()
+        self._suit_buttons = []
+        self._pending_joker = None
+        self.set_actions("Ваш ход — выберите карту и нажмите «Ходить»")
 
     def play_card(self, player, source, card):
         if source == "hand":
@@ -363,6 +417,7 @@ class JokerApp:
         self.trick_no += 1
         self.table = []
         self.first_trick = False
+        self.named_suit = None
         self.turn = winner
         self.leader = winner
         self.phase = "play"
@@ -373,13 +428,22 @@ class JokerApp:
     def trick_winner(self):
         p0, c0 = self.table[0]
         p1, c1 = self.table[1]
+
         if is_joker(c0) and is_joker(c1):
             return p1
+
         if is_joker(c0):
+            if not is_joker(c1):
+                r1, s1 = c1
+                if self.trump is not None and s1 == self.trump and self.named_suit != self.trump:
+                    return p1
             return p0
+
         if is_joker(c1):
             return p1
+
         lead_suit = c0[1]
+
         def key(card):
             r, s = card
             is_trump = (self.trump is not None and s == self.trump)
@@ -388,6 +452,7 @@ class JokerApp:
             if s == lead_suit:
                 return (1, RANK_VALUE[r])
             return (0, RANK_VALUE[r])
+
         if key(c1) > key(c0):
             return p1
         return p0
@@ -409,12 +474,25 @@ class JokerApp:
                         best = opt
             choice = best if best else min(
                 options, key=lambda x: RANK_VALUE[x[2][0]] if not is_joker(x[2]) else 100)
-        self.play_card(p, choice[0], choice[2])
+
+        src, idx, card = choice
+        if is_joker(card):
+            if self.trump is not None:
+                hand = self.hands[p]
+                counts = {s: sum(1 for c in hand if c[1] == s) for s in SUITS}
+                self.named_suit = max(SUITS, key=lambda s: counts[s])
+            else:
+                self.named_suit = random.choice(SUITS)
+        self.play_card(p, src, card)
 
     def _beats(self, card, lead):
         if is_joker(card):
             return True
         if is_joker(lead):
+            if self.named_suit is not None and self.trump is not None:
+                r, s = card
+                if s == self.trump and self.named_suit != self.trump:
+                    return True
             return False
         r, s = card
         lr, ls = lead
@@ -474,6 +552,7 @@ class JokerApp:
         self.canvas.create_text(w // 2, h - 15, text=self.names[0], fill="white",
                                 font=("TkDefaultFont", 11, "bold"))
 
+        # Козырь — оранжевый, крупнее
         if self.trump is not None:
             self.canvas.create_text(10, 10, text=f"Козырь: {self.trump}",
                                     fill="#ff9800", anchor="nw",
@@ -483,13 +562,9 @@ class JokerApp:
                                     fill="#ff9800", anchor="nw",
                                     font=("TkDefaultFont", 13, "bold"))
 
-        # счётчик взяток
-        my_tricks = sum(1 for w, _ in self.tricks if w == 0)
-        tanuki_tricks = sum(1 for w, _ in self.tricks if w == 1)
-        # плюс текущая взятка (если на столе есть карты)
-        for p, _ in self.table:
-            if p == 0:
-                my_tricks += 0  # ещё не разыграна
+        # Счётчик взяток под меткой
+        my_tricks = sum(1 for w_, _ in self.tricks if w_ == 0)
+        tanuki_tricks = sum(1 for w_, _ in self.tricks if w_ == 1)
         self.canvas.create_text(10, 34,
                                 text=f"Взятки: Вы {my_tricks} / Тануки {tanuki_tricks}",
                                 fill="#ffffff", anchor="nw",
