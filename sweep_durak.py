@@ -1,6 +1,7 @@
 import tkinter as tk
 from tkinter import messagebox
 import random
+import json
 from itertools import combinations
 
 import cards
@@ -94,19 +95,31 @@ class SweepDurakApp:
         self.root = root
         self.on_exit = on_exit
         self.root.title("Sweep Durak")
+
         self.scores = [0, 0, 0, 0]
         self.hands = [[], [], [], []]
         self.table = []
         self.reserve = []
         self.turn = 0
+        self.first_player = 0
         self.phase = "play"
         self.deal_stage = 1
         self.last_take_player = None
         self.selected_hand = None
         self.selected_table = []
+
+        self.max_deals = 4
+        self.deal_index = 0
+
+        self._anim_queue = []
+        self._anim_running = False
+        self.anim_delay = 450
+        self.anim_pause = 250
+
         self._build_ui()
         self.new_game()
 
+    # ---------- UI ----------
     def _build_ui(self):
         top = tk.Frame(self.root, padx=8, pady=6)
         top.pack(fill="x")
@@ -118,6 +131,24 @@ class SweepDurakApp:
         tk.Button(top, text="Справка", command=self.show_help).pack(side="right", padx=6)
         tk.Button(top, text="Меню", command=self.exit_to_menu).pack(side="right", padx=6)
 
+        tk.Button(top, text="Сохранить", command=self.save_game).pack(side="right", padx=2)
+        tk.Button(top, text="Загрузить", command=self.load_game).pack(side="right", padx=2)
+
+        # настройки анимации
+        tk.Button(top, text="Применить", command=self.apply_anim_settings).pack(side="right", padx=4)
+        self.pause_var = tk.StringVar(value=str(self.anim_pause))
+        tk.Entry(top, textvariable=self.pause_var, width=5).pack(side="right")
+        tk.Label(top, text="Пауза:").pack(side="right", padx=(8, 2))
+        self.delay_var = tk.StringVar(value=str(self.anim_delay))
+        tk.Entry(top, textvariable=self.delay_var, width=5).pack(side="right")
+        tk.Label(top, text="Шаг:").pack(side="right", padx=(8, 2))
+
+        # настройка числа сдач
+        self.deals_var = tk.StringVar(value=str(self.max_deals))
+        tk.Entry(top, textvariable=self.deals_var, width=4).pack(side="right")
+        tk.Label(top, text="Сдач:").pack(side="right", padx=(8, 2))
+        tk.Button(top, text="Применить сдач", command=self.apply_deals).pack(side="right", padx=4)
+
         self.canvas = tk.Canvas(self.root, width=CANVAS_W, height=CANVAS_H,
                                 bg=BG, highlightthickness=0)
         self.canvas.pack(padx=8, pady=4)
@@ -127,6 +158,8 @@ class SweepDurakApp:
         mid.pack(fill="x")
         self.action_label = tk.Label(mid, text="", fg="#333")
         self.action_label.pack(side="left")
+        self.weight_label = tk.Label(mid, text="", fg="#333", font=("TkDefaultFont", 10, "bold"))
+        self.weight_label.pack(side="left", padx=12)
         self.btn_take = tk.Button(mid, text="Взять", command=self.player_take, state="disabled")
         self.btn_take.pack(side="right", padx=2)
         self.btn_discard = tk.Button(mid, text="Сбросить", command=self.player_discard, state="disabled")
@@ -139,6 +172,24 @@ class SweepDurakApp:
         if self.on_exit:
             self.on_exit()
 
+    def apply_deals(self):
+        try:
+            n = int(self.deals_var.get())
+            if n < 1:
+                raise ValueError
+            self.max_deals = n
+            self.log_msg(f"Количество сдач: {n}")
+        except ValueError:
+            self.log_msg("Сдач: введите целое число")
+
+    def apply_anim_settings(self):
+        try:
+            self.anim_delay = max(50, int(self.delay_var.get()))
+            self.anim_pause = max(0, int(self.pause_var.get()))
+            self.log_msg(f"Скорость: пауза {self.anim_pause} мс, шаг {self.anim_delay} мс")
+        except ValueError:
+            self.log_msg("Скорость: введите целые числа")
+
     def show_help(self):
         messagebox.showinfo(
             "Справка",
@@ -149,7 +200,8 @@ class SweepDurakApp:
             "Джокер заменяет любую карту (не более 1 в комбинации).\n"
             "Если взять нечего — обязательный сброс.\n"
             "Веса: К♥=8, другие короли=4, Q♠=4, другие дамы=2, "
-            "червы (кроме К♥)=2, остальные=1."
+            "червы (кроме К♥)=2, остальные=1.\n"
+            "Бонус +8: если после хода стол пуст (в конце сдачи)."
         )
 
     def log_msg(self, text):
@@ -163,30 +215,46 @@ class SweepDurakApp:
             text="   |   ".join(f"{NAMES[i]}: {self.scores[i]}" for i in range(4))
         )
 
+    def update_weight_label(self):
+        w = 0
+        if self.selected_hand is not None:
+            w += card_weight(self.hands[0][self.selected_hand])
+        for i in self.selected_table:
+            w += card_weight(self.table[i])
+        self.weight_label.config(text=f"Вес выделенных: {w}" if w else "")
+
+    # ---------- Игра ----------
     def new_game(self):
         self.scores = [0, 0, 0, 0]
+        self.deal_index = 0
+        self.first_player = 0
+        self._anim_queue = []
+        self._anim_running = False
+        self.log.config(state="normal")
+        self.log.delete("1.0", "end")
+        self.log.config(state="disabled")
+        self.log_msg("Новая игра.")
+        self.deal_round()
+
+    def deal_round(self):
+        deck = make_deck()
         self.hands = [[], [], [], []]
         self.table = []
-        self.reserve = []
-        self.turn = 0
+        self.reserve = deck[:]
+        self.turn = self.first_player
         self.phase = "play"
         self.deal_stage = 1
         self.last_take_player = None
         self.selected_hand = None
         self.selected_table = []
 
-        deck = make_deck()
         for _ in range(4):
             for p in range(4):
-                self.hands[p].append(deck.pop())
-        self.table = [deck.pop() for _ in range(4)]
-        self.reserve = deck[:]
+                self.hands[p].append(self.reserve.pop())
+        self.table = [self.reserve.pop() for _ in range(4)]
 
-        self.log.config(state="normal")
-        self.log.delete("1.0", "end")
-        self.log.config(state="disabled")
-        self.log_msg("Новая игра. Этап 1: по 4 карты, 4 на стол.")
-
+        self.log_msg(f"Сдача {self.deal_index + 1}/{self.max_deals}. "
+                     f"Ходит: {NAMES[self.first_player]}")
         self.update_score()
         self.draw()
         self.update_player_ui()
@@ -236,7 +304,7 @@ class SweepDurakApp:
                                 fill="white", anchor="nw",
                                 font=("TkDefaultFont", 9))
         self.canvas.create_text(CANVAS_W - 10, 10,
-                                text=f"Этап: {self.deal_stage}",
+                                text=f"Этап: {self.deal_stage}   Сдача: {self.deal_index + 1}/{self.max_deals}",
                                 fill="white", anchor="ne",
                                 font=("TkDefaultFont", 9))
 
@@ -284,25 +352,28 @@ class SweepDurakApp:
     def on_click(self, event):
         if self.phase != "play" or self.turn != 0:
             return
+        if self._anim_running:
+            return
+
         hi = self.hand_card_at(event.x, event.y)
         if hi is not None:
             if self.selected_hand == hi:
                 self.selected_hand = None
             else:
                 self.selected_hand = hi
-                self.selected_table = []
             self.draw()
+            self.update_weight_label()
             self.update_player_ui()
             return
+
         ti = self.table_card_at(event.x, event.y)
         if ti is not None:
-            if self.selected_hand is None:
-                return
             if ti in self.selected_table:
                 self.selected_table.remove(ti)
             else:
                 self.selected_table.append(ti)
             self.draw()
+            self.update_weight_label()
             self.update_player_ui()
             return
 
@@ -369,6 +440,9 @@ class SweepDurakApp:
             return
         self.do_discard(0, self.selected_hand)
 
+    def _finish_check(self):
+        return all(len(h) == 0 for h in self.hands) and not self.reserve
+
     def do_take(self, player, hand_idx, table_indices):
         hand_card = self.hands[player].pop(hand_idx)
         table_indices = sorted(table_indices)
@@ -382,6 +456,16 @@ class SweepDurakApp:
         self.log_msg(f"{NAMES[player]} берёт: {cards_str} (+{w})")
         self.selected_hand = None
         self.selected_table = []
+
+        if self._finish_check() and not self.table:
+            self.scores[player] += 8
+            self.log_msg(f"Бонус +8 за пустой стол: {NAMES[player]}")
+            messagebox.showinfo("Бонус", f"{NAMES[player]} получает бонус +8 за пустой стол!")
+            self.update_score()
+            self.draw()
+            self.end_game()
+            return
+
         self.update_score()
         self.draw()
         self.next_turn()
@@ -396,12 +480,12 @@ class SweepDurakApp:
         self.next_turn()
 
     def next_turn(self):
+        if self._finish_check():
+            self.end_game()
+            return
         if all(len(h) == 0 for h in self.hands):
             if self.deal_stage == 1 and self.reserve:
                 self.deal_stage2()
-                return
-            else:
-                self.end_game()
                 return
         self.turn = (self.turn + 1) % 4
         tries = 0
@@ -410,7 +494,7 @@ class SweepDurakApp:
             tries += 1
         self.update_player_ui()
         if self.turn != 0:
-            self.root.after(500, self.computer_turn)
+            self.root.after(self.anim_pause, self.computer_turn)
 
     def deal_stage2(self):
         self.deal_stage = 2
@@ -421,7 +505,7 @@ class SweepDurakApp:
         self.log_msg("Этап 2: по 5 карт из резерва.")
         self.update_score()
         self.draw()
-        self.turn = 0
+        self.turn = self.first_player
         self.update_player_ui()
 
     def end_game(self):
@@ -431,8 +515,19 @@ class SweepDurakApp:
             self.scores[self.last_take_player] += w
             self.log_msg(f"Остаток стола ({len(self.table)} карт, {w}) уходит "
                          f"{NAMES[self.last_take_player]}")
+        elif self.table:
+            self.log_msg(f"Остаток стола ({len(self.table)} карт) остаётся без владельца")
         self.table = []
+        self.update_score()
         self.draw()
+
+        self.deal_index += 1
+        if self.deal_index < self.max_deals:
+            self.first_player = (self.first_player + 1) % 4
+            self.root.after(800, self.deal_round)
+            return
+
+        self.phase = "over"
         best = max(self.scores)
         winners = [NAMES[i] for i in range(4) if self.scores[i] == best]
         msg = "Игра окончена!\n" + "\n".join(
@@ -440,6 +535,26 @@ class SweepDurakApp:
         ) + f"\n\nПобедитель: {', '.join(winners)}"
         messagebox.showinfo("Итог", msg)
         self.update_player_ui()
+
+    # ---------- Анимация компьютера ----------
+    def _schedule_steps(self, steps, delay=None):
+        if delay is None:
+            delay = self.anim_delay
+        self._anim_queue = list(steps)
+        self._anim_running = True
+        self.root.after(self.anim_pause, lambda: self._run_next_step(delay))
+
+    def _run_next_step(self, delay):
+        if not self._anim_queue:
+            self._anim_running = False
+            return
+        step = self._anim_queue.pop(0)
+        step()
+        self.draw()
+        if self._anim_queue:
+            self.root.after(delay, lambda: self._run_next_step(delay))
+        else:
+            self._anim_running = False
 
     def computer_turn(self):
         if self.phase != "play":
@@ -450,14 +565,117 @@ class SweepDurakApp:
         if len(self.hands[p]) == 0:
             self.next_turn()
             return
+
         combo = self.find_best_combo(p)
         if combo:
             hi, ti = combo
-            self.do_take(p, hi, ti)
+            hand_card = self.hands[p][hi]
+            table_cards = [self.table[i] for i in ti]
+
+            def step_select_hand():
+                self.hands[p].pop(hi)
+                self.table.append(hand_card)
+
+            def step_select_table():
+                self.selected_table = [i for i in ti]
+
+            def step_take():
+                for idx in sorted(ti, reverse=True):
+                    self.table.pop(idx)
+                w = card_weight(hand_card) + sum(card_weight(c) for c in table_cards)
+                self.scores[p] += w
+                self.last_take_player = p
+                self.log_msg(f"{NAMES[p]} берёт: "
+                             f"{', '.join(self.card_str(c) for c in [hand_card] + table_cards)} "
+                             f"(+{w})")
+                self.selected_table = []
+                self.update_score()
+                if self._finish_check() and not self.table:
+                    self.scores[p] += 8
+                    self.log_msg(f"Бонус +8 за пустой стол: {NAMES[p]}")
+                    messagebox.showinfo("Бонус",
+                                        f"{NAMES[p]} получает бонус +8 за пустой стол!")
+                    self.update_score()
+                    self.draw()
+                    self.end_game()
+                    return
+                self.next_turn()
+
+            self._schedule_steps([step_select_hand, step_select_table, step_take])
         else:
             hand = self.hands[p]
             hi = min(range(len(hand)), key=lambda i: card_weight(hand[i]))
-            self.do_discard(p, hi)
+            card = hand[hi]
+
+            def step_discard():
+                self.hands[p].pop(hi)
+                self.table.append(card)
+                self.log_msg(f"{NAMES[p]} сбрасывает: {self.card_str(card)}")
+                self.next_turn()
+
+            self._schedule_steps([step_discard])
+
+    # ---------- Сохранение / загрузка ----------
+    def serialize_state(self):
+        def c2s(c):
+            return f"{c[0]}|{c[1]}"
+
+        return {
+            "scores": self.scores,
+            "hands": [[c2s(c) for c in h] for h in self.hands],
+            "table": [c2s(c) for c in self.table],
+            "reserve": [c2s(c) for c in self.reserve],
+            "turn": self.turn,
+            "first_player": self.first_player,
+            "phase": self.phase,
+            "deal_stage": self.deal_stage,
+            "last_take_player": self.last_take_player,
+            "selected_hand": self.selected_hand,
+            "selected_table": self.selected_table,
+            "max_deals": self.max_deals,
+            "deal_index": self.deal_index,
+        }
+
+    def save_game(self, path="sweep_save.json"):
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(self.serialize_state(), f, ensure_ascii=False, indent=2)
+            self.log_msg(f"Игра сохранена в {path}")
+        except Exception as e:
+            messagebox.showerror("Ошибка сохранения", str(e))
+
+    def load_game(self, path="sweep_save.json"):
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except Exception as e:
+            messagebox.showerror("Ошибка загрузки", str(e))
+            return
+
+        def s2c(s):
+            r, suit = s.split("|")
+            return (r, suit)
+
+        self.scores = data["scores"]
+        self.hands = [[s2c(c) for c in h] for h in data["hands"]]
+        self.table = [s2c(c) for c in data["table"]]
+        self.reserve = [s2c(c) for c in data["reserve"]]
+        self.turn = data["turn"]
+        self.first_player = data["first_player"]
+        self.phase = data["phase"]
+        self.deal_stage = data["deal_stage"]
+        self.last_take_player = data["last_take_player"]
+        self.selected_hand = data["selected_hand"]
+        self.selected_table = data["selected_table"]
+        self.max_deals = data.get("max_deals", self.max_deals)
+        self.deal_index = data.get("deal_index", self.deal_index)
+        self.deals_var.set(str(self.max_deals))
+
+        self.update_score()
+        self.draw()
+        self.update_weight_label()
+        self.update_player_ui()
+        self.log_msg("Игра загружена")
 
 
 if __name__ == "__main__":
