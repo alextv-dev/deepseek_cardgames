@@ -10,7 +10,7 @@ class Launcher:
     def __init__(self, root):
         self.root = root
         self.root.title("Карточные игры")
-        self.root.geometry(f"{LAUNCHER_W}x{LAUNCHER_H}")
+        self.root.geometry(f"{WINDOW_W}x{WINDOW_H}")
         self.game_window = None
 
         self.frame = tk.Frame(root)
@@ -21,7 +21,7 @@ class Launcher:
         for w in self.root.winfo_children():
             w.destroy()
         self.root.title("Карточные игры")
-        self.root.geometry(f"{LAUNCHER_W}x{LAUNCHER_H}")
+        self.root.geometry(f"{WINDOW_W}x{WINDOW_H}")
         self.frame = tk.Frame(self.root)
         self.frame.pack(fill="both", expand=True)
 
