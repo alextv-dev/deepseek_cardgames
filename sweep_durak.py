@@ -158,8 +158,6 @@ class SweepDurakApp:
         mid.pack(fill="x")
         self.action_label = tk.Label(mid, text="", fg="#333")
         self.action_label.pack(side="left")
-        self.weight_label = tk.Label(mid, text="", fg="#333", font=("TkDefaultFont", 10, "bold"))
-        self.weight_label.pack(side="left", padx=12)
         self.btn_take = tk.Button(mid, text="Взять", command=self.player_take, state="disabled")
         self.btn_take.pack(side="right", padx=2)
         self.btn_discard = tk.Button(mid, text="Сбросить", command=self.player_discard, state="disabled")
@@ -216,12 +214,7 @@ class SweepDurakApp:
         )
 
     def update_weight_label(self):
-        w = 0
-        if self.selected_hand is not None:
-            w += card_weight(self.hands[0][self.selected_hand])
-        for i in self.selected_table:
-            w += card_weight(self.table[i])
-        self.weight_label.config(text=f"Вес выделенных: {w}" if w else "")
+        pass
 
     # ---------- Игра ----------
     def new_game(self):
@@ -303,6 +296,17 @@ class SweepDurakApp:
                                 text=f"Резерв: {len(self.reserve)}",
                                 fill="white", anchor="nw",
                                 font=("TkDefaultFont", 9))
+        # вес выделенных карт — под «Резерв»
+        w_sel = 0
+        if self.selected_hand is not None:
+            w_sel += card_weight(self.hands[0][self.selected_hand])
+        for i in self.selected_table:
+            w_sel += card_weight(self.table[i])
+        if w_sel:
+            self.canvas.create_text(10, 28,
+                                    text=f"Вес выделенных: {w_sel}",
+                                    fill="#ffe082", anchor="nw",
+                                    font=("TkDefaultFont", 10, "bold"))
         self.canvas.create_text(CANVAS_W - 10, 10,
                                 text=f"Этап: {self.deal_stage}   Сдача: {self.deal_index + 1}/{self.max_deals}",
                                 fill="white", anchor="ne",
