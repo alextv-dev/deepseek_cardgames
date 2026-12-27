@@ -430,7 +430,12 @@ class SweepDurakApp:
             return f"Джокер({suit})"
         return f"{rank}{SUIT_SYM[suit]}"
 
+    def can_swipe_now(self):
+        return all(len(h) <= 1 for h in self.hands)
+
     def has_swipe_take(self, player):
+        if not self.can_swipe_now():
+            return False
         if len(self.table) != 1:
             return False
         return swipe_partner(self.table[0], self.hands[player]) is not None
@@ -556,8 +561,8 @@ class SweepDurakApp:
             self.action_label.config(text="Взять нечего. Выберите карту для сброса.")
 
         take_enabled = False
-        if (self.selected_hand is not None and len(self.selected_table) == 1
-                and len(self.table) == 1):
+        if (self.can_swipe_now() and self.selected_hand is not None
+                and len(self.selected_table) == 1 and len(self.table) == 1):
             tc = self.table[self.selected_table[0]]
             hc = self.hands[0][self.selected_hand]
             if swipe_partner(tc, [hc]) == 0:
@@ -576,7 +581,8 @@ class SweepDurakApp:
     def player_take(self):
         if self.selected_hand is None:
             return
-        if (len(self.table) == 1 and len(self.selected_table) == 1):
+        if (self.can_swipe_now() and len(self.table) == 1
+                and len(self.selected_table) == 1):
             tc = self.table[self.selected_table[0]]
             hc = self.hands[0][self.selected_hand]
             if swipe_partner(tc, [hc]) == 0:
@@ -722,7 +728,7 @@ class SweepDurakApp:
             return
 
         # свип: стол = 1 карта
-        if len(self.table) == 1:
+        if self.can_swipe_now() and len(self.table) == 1:
             idx = swipe_partner(self.table[0], self.hands[p])
             if idx is not None:
                 hand_card = self.hands[p][idx]
