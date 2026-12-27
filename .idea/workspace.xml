@@ -4,11 +4,8 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="bc5c432d-07c9-461e-b7c7-5b95ef8a8fa8" name="Changes" comment="Лаунчер">
+    <list default="true" id="bc5c432d-07c9-461e-b7c7-5b95ef8a8fa8" name="Changes" comment="Лаунчер поправил размер окна. &#10;Исправил ошибку при возвращении из Кинг.">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/intuition_animals.py" beforeDir="false" afterPath="$PROJECT_DIR$/intuition_animals.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/king.py" beforeDir="false" afterPath="$PROJECT_DIR$/king.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/main.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/sweep_durak.py" beforeDir="false" afterPath="$PROJECT_DIR$/sweep_durak.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
@@ -181,7 +178,15 @@
       <option name="project" value="LOCAL" />
       <updated>1798277128820</updated>
     </task>
-    <option name="localTasksCounter" value="15" />
+    <task id="LOCAL-00015" summary="Лаунчер поправил размер окна. &#10;Исправил ошибку при возвращении из Кинг.">
+      <option name="closed" value="true" />
+      <created>1798295458950</created>
+      <option name="number" value="00015" />
+      <option name="presentableId" value="LOCAL-00015" />
+      <option name="project" value="LOCAL" />
+      <updated>1798295458950</updated>
+    </task>
+    <option name="localTasksCounter" value="16" />
     <servers />
   </component>
   <component name="Vcs.Log.Tabs.Properties">
@@ -210,6 +215,7 @@
     <MESSAGE value="Cards.py - динамические пути" />
     <MESSAGE value="Кинг - вернул потеряный фрагмент файла" />
     <MESSAGE value="Лаунчер" />
-    <option name="LAST_COMMIT_MESSAGE" value="Лаунчер" />
+    <MESSAGE value="Лаунчер поправил размер окна. &#10;Исправил ошибку при возвращении из Кинг." />
+    <option name="LAST_COMMIT_MESSAGE" value="Лаунчер поправил размер окна. &#10;Исправил ошибку при возвращении из Кинг." />
   </component>
 </project>

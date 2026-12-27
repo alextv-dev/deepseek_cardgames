@@ -226,6 +226,8 @@ class SweepDurakApp:
         self.deal_round()
 
     def deal_round(self):
+        _anim_running = False
+        _anim_queue = []
         deck = make_deck()
         self.hands = [[], [], [], []]
         self.table = []
@@ -247,6 +249,9 @@ class SweepDurakApp:
         self.update_score()
         self.draw()
         self.update_player_ui()
+        self.update_player_ui()
+        if self.turn != 0:
+            self.root.after(self.anim_pause, self.computer_turn)
 
     def table_positions(self):
         n = len(self.table)
@@ -495,6 +500,8 @@ class SweepDurakApp:
             self.root.after(self.anim_pause, self.computer_turn)
 
     def deal_stage2(self):
+        _anim_running = False
+        _anim_queue = []
         self.deal_stage = 2
         for _ in range(5):
             for p in range(4):
@@ -505,8 +512,13 @@ class SweepDurakApp:
         self.draw()
         self.turn = self.first_player
         self.update_player_ui()
+        self.update_player_ui()
+        if self.turn != 0:
+            self.root.after(self.anim_pause, self.computer_turn)
 
     def end_game(self):
+        _anim_running = False
+        _anim_queue = []
         self.phase = "over"
         if self.table and self.last_take_player is not None:
             w = sum(card_weight(c) for c in self.table)
