@@ -42,8 +42,8 @@ def card_weight(card):
 def is_joker(card):
     return card[0] == 'JOKER'
 
+
 def is_same_rank_combo(cards_list):
-    """3+ одинаковых достоинств (с учётом джокера: не более 1)."""
     if len(cards_list) < 3:
         return False
     jokers = [c for c in cards_list if is_joker(c)]
@@ -56,7 +56,6 @@ def is_same_rank_combo(cards_list):
 
 
 def is_straight_combo(cards_list):
-    """3+ подряд (без переходов), с учётом джокера (не более 1)."""
     if len(cards_list) < 3:
         return False
     jokers = [c for c in cards_list if is_joker(c)]
@@ -71,12 +70,10 @@ def is_straight_combo(cards_list):
     span = vals[-1] - vals[0]
     if len(jokers) == 0:
         return span == len(vals) - 1
-    # с джокером: джокер заполняет один пропуск (span == len(vals)) или край (span == len(vals)-1)
     return span == len(vals) or span == len(vals) - 1
 
 
 def is_four_same_suit_with_ace(cards_list):
-    """4+ одной масти с тузом (старое правило)."""
     if len(cards_list) < 4:
         return False
     jokers = [c for c in cards_list if is_joker(c)]
@@ -94,13 +91,10 @@ def is_four_same_suit_with_ace(cards_list):
 
 
 def can_split_into_two(expanded):
-    """Можно ли разбить expanded на две комбинации (подряд+подряд или подряд+одинаковые).
-    Одинаковые+одинаковые — запрещено."""
     n = len(expanded)
     if n < 6:
         return False
     idx = list(range(n))
-    # перебираем все подмножества размера 3..n-3
     for r in range(3, n - 2):
         for comb in combinations(idx, r):
             rest = [i for i in idx if i not in comb]
@@ -108,36 +102,47 @@ def can_split_into_two(expanded):
             b = [expanded[i] for i in rest]
             if len(b) < 3:
                 continue
-            a_straight = is_straight_combo(a)
-            a_same = is_same_rank_combo(a)
-            b_straight = is_straight_combo(b)
-            b_same = is_same_rank_combo(b)
-            if (a_straight and b_straight) or (a_straight and b_same) or (a_same and b_straight):
+            a_s = is_straight_combo(a)
+            a_r = is_same_rank_combo(a)
+            b_s = is_straight_combo(b)
+            b_r = is_same_rank_combo(b)
+            if (a_s and b_s) or (a_s and b_r) or (a_r and b_s):
                 return True
     return False
+
 
 def is_valid_combination(cards_list):
     if len(cards_list) < 3:
         return False
-
-    # --- старые правила ---
     if is_same_rank_combo(cards_list):
         return True
     if is_straight_combo(cards_list):
         return True
     if is_four_same_suit_with_ace(cards_list):
         return True
-
-    # --- новое правило: 5+ карт, дублирование одной карты (не джокера) ---
     if len(cards_list) >= 5:
-        for i, card in enumerate(cards_list):
+        for card in cards_list:
             if is_joker(card):
                 continue
             expanded = cards_list + [card]
             if can_split_into_two(expanded):
                 return True
-
     return False
+
+
+def swipe_partner(table_card, hand):
+    """Индекс карты в руке для свипа со столом (1 карта) или None."""
+    if is_joker(table_card):
+        for i, c in enumerate(hand):
+            if not is_joker(c):
+                return i
+        return None
+    for i, c in enumerate(hand):
+        if is_joker(c):
+            continue
+        if c[0] == table_card[0]:
+            return i
+    return None
 
 
 def make_deck():
@@ -262,8 +267,11 @@ class SweepDurakApp:
             "Цель — набрать больше очков, чем соперники.\n\n"
             "Ход: взять комбинацию (3+ карт, ровно 1 с руки) или сбросить карту.\n"
             "Комбинация: одинаковые достоинства, подряд (без переходов), "
-            "или 4+ одной масти с тузом.\n"
+            "4+ одной масти с тузом, или 5+ с дублированием одной карты "
+            "(подряд+подряд / подряд+одинаковые).\n"
             "Джокер заменяет любую карту (не более 1 в комбинации).\n"
+            "Свип: стол = 1 карта, в руке — та же масть/ранг (или стол-джокер — любая, кроме джокера) — "
+            "взять 2 карты, +8.\n"
             "Если взять нечего — обязательный сброс.\n"
             "Веса: К♥=8, другие короли=4, Q♠=4, другие дамы=2, "
             "червы (кроме К♥)=2, остальные=1.\n"
@@ -281,7 +289,6 @@ class SweepDurakApp:
             text="   |   ".join(f"{NAMES[i]}: {self.scores[i]}" for i in range(4))
         )
 
-    # ---------- Бонус-вспышка ----------
     def flash_swipe_bonus(self, player):
         self._flash_text = f"Свип +8! ({NAMES[player]})"
         self.draw()
@@ -400,14 +407,12 @@ class SweepDurakApp:
         for i, (x, y) in enumerate(self.hand_positions()):
             self.draw_card(x, y, self.hands[0][i], highlight=(i == self.selected_hand))
 
-        # бонус-вспышка
         if self._flash_text:
             self.canvas.create_text(CANVAS_W // 2, 60,
                                     text=self._flash_text,
                                     fill="#ffe082",
                                     font=("TkDefaultFont", 20, "bold"))
 
-        # всплывающая подсказка веса
         if self._tooltip_text:
             tx, ty = self._tooltip_xy
             tw, th = 90, 24
@@ -425,7 +430,14 @@ class SweepDurakApp:
             return f"Джокер({suit})"
         return f"{rank}{SUIT_SYM[suit]}"
 
+    def has_swipe_take(self, player):
+        if len(self.table) != 1:
+            return False
+        return swipe_partner(self.table[0], self.hands[player]) is not None
+
     def has_valid_take(self, player):
+        if self.has_swipe_take(player):
+            return True
         hand = self.hands[player]
         if not hand or len(self.table) < 2:
             return False
@@ -538,13 +550,20 @@ class SweepDurakApp:
         has_take = self.has_valid_take(0)
         if has_take:
             self.action_label.config(
-                text="Выберите 1 карту из руки и 2+ со стола, затем «Взять»."
+                text="Выберите 1 карту из руки и 2+ со стола (или свип 1+1), затем «Взять»."
             )
         else:
             self.action_label.config(text="Взять нечего. Выберите карту для сброса.")
 
         take_enabled = False
-        if self.selected_hand is not None and len(self.selected_table) >= 2:
+        if (self.selected_hand is not None and len(self.selected_table) == 1
+                and len(self.table) == 1):
+            tc = self.table[self.selected_table[0]]
+            hc = self.hands[0][self.selected_hand]
+            if swipe_partner(tc, [hc]) == 0:
+                take_enabled = True
+        if (not take_enabled and self.selected_hand is not None
+                and len(self.selected_table) >= 2):
             combo = [self.hands[0][self.selected_hand]] + \
                     [self.table[i] for i in self.selected_table]
             if is_valid_combination(combo):
@@ -555,7 +574,15 @@ class SweepDurakApp:
         self.btn_discard.config(state="normal" if discard_enabled else "disabled")
 
     def player_take(self):
-        if self.selected_hand is None or len(self.selected_table) < 2:
+        if self.selected_hand is None:
+            return
+        if (len(self.table) == 1 and len(self.selected_table) == 1):
+            tc = self.table[self.selected_table[0]]
+            hc = self.hands[0][self.selected_hand]
+            if swipe_partner(tc, [hc]) == 0:
+                self.do_take(0, self.selected_hand, [self.selected_table[0]])
+                return
+        if len(self.selected_table) < 2:
             return
         combo = [self.hands[0][self.selected_hand]] + \
                 [self.table[i] for i in self.selected_table]
@@ -693,6 +720,39 @@ class SweepDurakApp:
         if len(self.hands[p]) == 0:
             self.next_turn()
             return
+
+        # свип: стол = 1 карта
+        if len(self.table) == 1:
+            idx = swipe_partner(self.table[0], self.hands[p])
+            if idx is not None:
+                hand_card = self.hands[p][idx]
+                table_card = self.table[0]
+
+                def step_show():
+                    self.hands[p].pop(idx)
+                    self.table.append(hand_card)
+                    self.selected_table = [len(self.table) - 1]
+
+                def step_select():
+                    self.selected_table = [0, len(self.table) - 1]
+
+                def step_take():
+                    for i in sorted([0, len(self.table) - 1], reverse=True):
+                        self.table.pop(i)
+                    w = card_weight(hand_card) + card_weight(table_card)
+                    self.scores[p] += w
+                    self.last_take_player = p
+                    self.log_msg(f"{NAMES[p]} берёт (свип): "
+                                 f"{self.card_str(hand_card)} + {self.card_str(table_card)} (+{w})")
+                    self.selected_table = []
+                    self.scores[p] += 8
+                    self.log_msg(f"Бонус +8 за пустой стол: {NAMES[p]}")
+                    self.update_score()
+                    self.flash_swipe_bonus(p)
+                    self.next_turn()
+
+                self._schedule_steps([step_show, step_select, step_take])
+                return
 
         combo = self.find_best_combo(p)
         if combo:
