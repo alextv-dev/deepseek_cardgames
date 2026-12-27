@@ -4,9 +4,7 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="bc5c432d-07c9-461e-b7c7-5b95ef8a8fa8" name="Changes" comment="Яп. джокер. Исправлен баг с определением возможных ходов">
-      <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+    <list default="true" id="bc5c432d-07c9-461e-b7c7-5b95ef8a8fa8" name="Changes" comment="Яп. джокер. Сохранение и загрузка">
       <change beforePath="$PROJECT_DIR$/jap_joker.py" beforeDir="false" afterPath="$PROJECT_DIR$/jap_joker.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
@@ -235,7 +233,15 @@
       <option name="project" value="LOCAL" />
       <updated>1798363386706</updated>
     </task>
-    <option name="localTasksCounter" value="22" />
+    <task id="LOCAL-00022" summary="Яп. джокер. Сохранение и загрузка">
+      <option name="closed" value="true" />
+      <created>1798364196068</created>
+      <option name="number" value="00022" />
+      <option name="presentableId" value="LOCAL-00022" />
+      <option name="project" value="LOCAL" />
+      <updated>1798364196068</updated>
+    </task>
+    <option name="localTasksCounter" value="23" />
     <servers />
   </component>
   <component name="Vcs.Log.Tabs.Properties">
@@ -270,6 +276,7 @@
     <MESSAGE value="Свип-кинг. Новый тип комбинации" />
     <MESSAGE value="Свип-кинг. Свип 2-мя картами" />
     <MESSAGE value="Яп. джокер. Исправлен баг с определением возможных ходов" />
-    <option name="LAST_COMMIT_MESSAGE" value="Яп. джокер. Исправлен баг с определением возможных ходов" />
+    <MESSAGE value="Яп. джокер. Сохранение и загрузка" />
+    <option name="LAST_COMMIT_MESSAGE" value="Яп. джокер. Сохранение и загрузка" />
   </component>
 </project>

@@ -361,7 +361,7 @@ class JokerApp:
         self.selected_hand = None
         self.selected_stack = None
         self.btn_play.config(state="disabled")
-        if is_joker(card):
+        if is_joker(card) and not self.table:
             self.ask_named_suit(card, source)
             return
         self.play_card(0, source, card)
@@ -485,7 +485,7 @@ class JokerApp:
                 options, key=lambda x: RANK_VALUE[x[2][0]] if not is_joker(x[2]) else 100)
 
         src, idx, card = choice
-        if is_joker(card):
+        if is_joker(card) and not self.table:
             if self.trump is not None:
                 hand = self.hands[p]
                 counts = {s: sum(1 for c in hand if c[1] == s) for s in SUITS}
