@@ -1,6 +1,7 @@
 import tkinter as tk
 from tkinter import messagebox
 import random
+import json
 
 import cards
 from cards import CARD_W, CARD_H
@@ -88,6 +89,9 @@ class JokerApp:
         tk.Button(top, text="Применить", command=self.apply_target).pack(side="right", padx=4)
         tk.Button(top, text="Меню", command=self.exit_to_menu).pack(side="right", padx=4)
 
+        tk.Button(top, text="Сохранить", command=self.save_game).pack(side="right", padx=2)
+        tk.Button(top, text="Загрузить", command=self.load_game).pack(side="right", padx=2)
+
         self.canvas = tk.Canvas(self.root, bg="#1e5c3a", highlightthickness=0)
         self.canvas.pack(fill="both", expand=True, padx=8, pady=(0, 8))
         self.canvas.bind("<Button-1>", self.on_click)
@@ -164,10 +168,14 @@ class JokerApp:
             self.set_actions("Выберите козырь:")
             self.show_trump_buttons()
         else:
-            counts = {s: sum(1 for c in self.hands[fp] if c[1] == s) for s in SUITS}
-            suit = max(SUITS, key=lambda s: counts[s])
             self.set_actions("Тануки выбирает козырь…")
-            self.root.after(500, lambda: self.choose_trump(suit))
+            self.root.after(500, self._computer_choose_trump)
+
+    def _computer_choose_trump(self):
+        fp = self.first_player
+        counts = {s: sum(1 for c in self.hands[fp] if c[1] == s) for s in SUITS}
+        suit = max(SUITS, key=lambda s: counts[s])
+        self.choose_trump(suit)
 
     def show_trump_buttons(self):
         for w in self._trump_buttons:
@@ -542,6 +550,91 @@ class JokerApp:
         self.log.config(state="disabled")
         self.new_deal()
 
+    # ---------- Сохранение / загрузка ----------
+    def serialize_state(self):
+        def c2s(c):
+            return f"{c[0]}|{c[1]}"
+
+        return {
+            "target": self.target,
+            "scores": self.scores,
+            "hands": [[c2s(c) for c in h] for h in self.hands],
+            "stacks": [[[c2s(c) for c in st] for st in stacks_p] for stacks_p in self.stacks],
+            "remaining_deck": [c2s(c) for c in self.remaining_deck],
+            "trump": self.trump,
+            "named_suit": self.named_suit,
+            "first_player": self.first_player,
+            "leader": self.leader,
+            "turn": self.turn,
+            "first_trick": self.first_trick,
+            "table": [[p, c2s(c)] for p, c in self.table],
+            "trick_no": self.trick_no,
+            "tricks": [[w, [c2s(c) for c in cards_list]] for w, cards_list in self.tricks],
+            "phase": self.phase,
+            "selected_hand": self.selected_hand,
+            "selected_stack": self.selected_stack,
+        }
+
+    def save_game(self, path="joker_save.json"):
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(self.serialize_state(), f, ensure_ascii=False, indent=2)
+            self.log_msg(f"Игра сохранена в {path}")
+        except Exception as e:
+            messagebox.showerror("Ошибка сохранения", str(e))
+
+    def load_game(self, path="joker_save.json"):
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except Exception as e:
+            messagebox.showerror("Ошибка загрузки", str(e))
+            return
+
+        def s2c(s):
+            r, suit = s.split("|")
+            return (r, suit)
+
+        self.target = data["target"]
+        self.target_var.set(str(self.target))
+        self.scores = data["scores"]
+        self.hands = [[s2c(c) for c in h] for h in data["hands"]]
+        self.stacks = [[[s2c(c) for c in st] for st in stacks_p]
+                       for stacks_p in data["stacks"]]
+        self.remaining_deck = [s2c(c) for c in data["remaining_deck"]]
+        self.trump = data["trump"]
+        self.named_suit = data["named_suit"]
+        self.first_player = data["first_player"]
+        self.leader = data["leader"]
+        self.turn = data["turn"]
+        self.first_trick = data["first_trick"]
+        self.table = [[p, s2c(c)] for p, c in data["table"]]
+        self.trick_no = data["trick_no"]
+        self.tricks = [[w, [s2c(c) for c in cards_list]]
+                       for w, cards_list in data["tricks"]]
+        self.phase = data["phase"]
+        self.selected_hand = data["selected_hand"]
+        self.selected_stack = data["selected_stack"]
+        self._pending_joker = None
+
+        self.update_score()
+        self.draw()
+        self.set_actions("")
+        self.btn_play.config(state="disabled")
+        self.log_msg("Игра загружена")
+
+        if self.phase == "play":
+            self.step_play()
+        elif self.phase == "wait_clear":
+            self.set_actions("Клик по столу — убрать карты")
+        elif self.phase == "trump":
+            if self.first_player == 0:
+                self.set_actions("Выберите козырь:")
+                self.show_trump_buttons()
+            else:
+                self.set_actions("Тануки выбирает козырь…")
+                self.root.after(500, self._computer_choose_trump)
+
     # ---------- Отрисовка ----------
     def draw(self):
         self.canvas.delete("all")
@@ -553,7 +646,6 @@ class JokerApp:
         self.canvas.create_text(w // 2, h - 15, text=self.names[0], fill="white",
                                 font=("TkDefaultFont", 11, "bold"))
 
-        # Козырь — оранжевый, крупнее
         if self.trump is not None:
             self.canvas.create_text(10, 10, text=f"Козырь: {self.trump}",
                                     fill="#ff9800", anchor="nw",
@@ -563,7 +655,6 @@ class JokerApp:
                                     fill="#ff9800", anchor="nw",
                                     font=("TkDefaultFont", 13, "bold"))
 
-        # Счётчик взяток под меткой
         my_tricks = sum(1 for w_, _ in self.tricks if w_ == 0)
         tanuki_tricks = sum(1 for w_, _ in self.tricks if w_ == 1)
         self.canvas.create_text(10, 34,
@@ -571,7 +662,6 @@ class JokerApp:
                                 fill="#ffffff", anchor="nw",
                                 font=("TkDefaultFont", 11, "bold"))
 
-        # стол
         if self.table:
             for i, (p, card) in enumerate(self.table):
                 x = w // 2 - CARD_W // 2 + (i - 0.5) * (CARD_W + 10)
@@ -579,7 +669,6 @@ class JokerApp:
                 cards.draw_card(self.canvas, x, y, card[0],
                                 SUIT_FILE.get(card[1], card[1]), CARD_W, CARD_H)
 
-        # --- Тануки: рука (рубашки) ВЫШЕ стопок ---
         hand_w, hand_h = CARD_W // 2, CARD_H // 2
         n_hand = len(self.hands[1])
         if n_hand:
@@ -590,7 +679,6 @@ class JokerApp:
             for k in range(n_hand):
                 cards.draw_back(self.canvas, x0 + k * step, y0, hand_w, hand_h)
 
-        # --- Тануки: стопки (70×110), верхняя ОТКРЫТА, ниже руки ---
         stack_w, stack_h = 70, 110
         n_st = len(self.stacks[1])
         if n_st:
@@ -608,7 +696,6 @@ class JokerApp:
                                     top[0], SUIT_FILE.get(top[1], top[1]),
                                     stack_w, stack_h)
 
-        # --- Игрок: стопки (в ряд над рукой): рубашка ПОД открытой ---
         n = len(self.stacks[0])
         if n:
             step = CARD_W + 20
@@ -626,7 +713,6 @@ class JokerApp:
                                     CARD_W, CARD_H,
                                     highlight=(self.selected_stack == k))
 
-        # --- Игрок: рука ---
         hand = self.hands[0]
         nn = len(hand)
         if nn:
