@@ -117,6 +117,12 @@ class SweepDurakApp:
         self.anim_delay = 450
         self.anim_pause = 250
 
+        self._flash_text = None
+        self._flash_after = None
+
+        self._tooltip_text = None
+        self._tooltip_xy = (0, 0)
+
         self._build_ui()
         self.new_game()
 
@@ -152,6 +158,8 @@ class SweepDurakApp:
                                 bg=BG, highlightthickness=0)
         self.canvas.pack(padx=8, pady=4)
         self.canvas.bind("<Button-1>", self.on_click)
+        self.canvas.bind("<Motion>", self.on_motion)
+        self.canvas.bind("<Leave>", lambda e: self.clear_tooltip())
 
         mid = tk.Frame(self.root, padx=8, pady=4)
         mid.pack(fill="x")
@@ -198,7 +206,7 @@ class SweepDurakApp:
             "Если взять нечего — обязательный сброс.\n"
             "Веса: К♥=8, другие короли=4, Q♠=4, другие дамы=2, "
             "червы (кроме К♥)=2, остальные=1.\n"
-            "Бонус +8: если после хода стол пуст (в конце сдачи)."
+            "Бонус +8: если после хода стол пуст."
         )
 
     def log_msg(self, text):
@@ -211,6 +219,19 @@ class SweepDurakApp:
         self.score_label.config(
             text="   |   ".join(f"{NAMES[i]}: {self.scores[i]}" for i in range(4))
         )
+
+    # ---------- Бонус-вспышка ----------
+    def flash_swipe_bonus(self, player):
+        self._flash_text = f"Свип +8! ({NAMES[player]})"
+        self.draw()
+        if self._flash_after is not None:
+            self.root.after_cancel(self._flash_after)
+        self._flash_after = self.root.after(500, self.clear_flash)
+
+    def clear_flash(self):
+        self._flash_text = None
+        self._flash_after = None
+        self.draw()
 
     # ---------- Игра ----------
     def new_game(self):
@@ -226,8 +247,6 @@ class SweepDurakApp:
         self.deal_round()
 
     def deal_round(self):
-        _anim_running = False
-        _anim_queue = []
         deck = make_deck()
         self.hands = [[], [], [], []]
         self.table = []
@@ -238,6 +257,8 @@ class SweepDurakApp:
         self.last_take_player = None
         self.selected_hand = None
         self.selected_table = []
+        self._anim_queue = []
+        self._anim_running = False
 
         for _ in range(4):
             for p in range(4):
@@ -248,7 +269,6 @@ class SweepDurakApp:
                      f"Ходит: {NAMES[self.first_player]}")
         self.update_score()
         self.draw()
-        self.update_player_ui()
         self.update_player_ui()
         if self.turn != 0:
             self.root.after(self.anim_pause, self.computer_turn)
@@ -319,6 +339,25 @@ class SweepDurakApp:
         for i, (x, y) in enumerate(self.hand_positions()):
             self.draw_card(x, y, self.hands[0][i], highlight=(i == self.selected_hand))
 
+        # бонус-вспышка
+        if self._flash_text:
+            self.canvas.create_text(CANVAS_W // 2, 60,
+                                    text=self._flash_text,
+                                    fill="#ffe082",
+                                    font=("TkDefaultFont", 20, "bold"))
+
+        # всплывающая подсказка веса
+        if self._tooltip_text:
+            tx, ty = self._tooltip_xy
+            tw, th = 90, 24
+            self.canvas.create_rectangle(tx - tw // 2, ty - th,
+                                         tx + tw // 2, ty,
+                                         fill="#222222", outline="#ffe082")
+            self.canvas.create_text(tx, ty - th // 2,
+                                    text=self._tooltip_text,
+                                    fill="#ffe082",
+                                    font=("TkDefaultFont", 10, "bold"))
+
     def card_str(self, card):
         rank, suit = card
         if rank == 'JOKER':
@@ -379,6 +418,32 @@ class SweepDurakApp:
             self.draw()
             self.update_player_ui()
             return
+
+    def on_motion(self, event):
+        card = None
+        hi = self.hand_card_at(event.x, event.y)
+        if hi is not None:
+            card = self.hands[0][hi]
+        else:
+            ti = self.table_card_at(event.x, event.y)
+            if ti is not None:
+                card = self.table[ti]
+        if card is not None and card_weight(card) > 1:
+            w = card_weight(card)
+            self._tooltip_text = f"Вес: {w}"
+            if hi is not None:
+                px, py = self.hand_positions()[hi]
+            else:
+                px, py = self.table_positions()[ti]
+            self._tooltip_xy = (px + CARD_W // 2, py - 8)
+        else:
+            self._tooltip_text = None
+        self.draw()
+
+    def clear_tooltip(self):
+        if self._tooltip_text is not None:
+            self._tooltip_text = None
+            self.draw()
 
     def hand_card_at(self, x, y):
         positions = self.hand_positions()
@@ -460,14 +525,11 @@ class SweepDurakApp:
         self.selected_hand = None
         self.selected_table = []
 
-        if self._finish_check() and not self.table:
+        if not self.table:
             self.scores[player] += 8
             self.log_msg(f"Бонус +8 за пустой стол: {NAMES[player]}")
-            messagebox.showinfo("Бонус", f"{NAMES[player]} получает бонус +8 за пустой стол!")
             self.update_score()
-            self.draw()
-            self.end_game()
-            return
+            self.flash_swipe_bonus(player)
 
         self.update_score()
         self.draw()
@@ -500,8 +562,6 @@ class SweepDurakApp:
             self.root.after(self.anim_pause, self.computer_turn)
 
     def deal_stage2(self):
-        _anim_running = False
-        _anim_queue = []
         self.deal_stage = 2
         for _ in range(5):
             for p in range(4):
@@ -512,13 +572,10 @@ class SweepDurakApp:
         self.draw()
         self.turn = self.first_player
         self.update_player_ui()
-        self.update_player_ui()
         if self.turn != 0:
             self.root.after(self.anim_pause, self.computer_turn)
 
     def end_game(self):
-        _anim_running = False
-        _anim_queue = []
         self.phase = "over"
         if self.table and self.last_take_player is not None:
             w = sum(card_weight(c) for c in self.table)
@@ -600,16 +657,12 @@ class SweepDurakApp:
                              f"{', '.join(self.card_str(c) for c in [hand_card] + table_cards)} "
                              f"(+{w})")
                 self.selected_table = []
-                self.update_score()
-                if self._finish_check() and not self.table:
+                if not self.table:
                     self.scores[p] += 8
                     self.log_msg(f"Бонус +8 за пустой стол: {NAMES[p]}")
-                    messagebox.showinfo("Бонус",
-                                        f"{NAMES[p]} получает бонус +8 за пустой стол!")
                     self.update_score()
-                    self.draw()
-                    self.end_game()
-                    return
+                    self.flash_swipe_bonus(p)
+                self.update_score()
                 self.next_turn()
 
             self._schedule_steps([step_show, step_select_table, step_take])
