@@ -42,38 +42,99 @@ def card_weight(card):
 def is_joker(card):
     return card[0] == 'JOKER'
 
-
-def is_valid_combination(cards_list):
+def is_same_rank_combo(cards_list):
+    """3+ одинаковых достоинств (с учётом джокера: не более 1)."""
     if len(cards_list) < 3:
         return False
     jokers = [c for c in cards_list if is_joker(c)]
     if len(jokers) > 1:
         return False
-    non_jokers = [c for c in cards_list if not is_joker(c)]
-    if len(non_jokers) == 0:
+    non = [c for c in cards_list if not is_joker(c)]
+    if not non:
+        return False
+    return len(set(c[0] for c in non)) == 1
+
+
+def is_straight_combo(cards_list):
+    """3+ подряд (без переходов), с учётом джокера (не более 1)."""
+    if len(cards_list) < 3:
+        return False
+    jokers = [c for c in cards_list if is_joker(c)]
+    if len(jokers) > 1:
+        return False
+    non = [c for c in cards_list if not is_joker(c)]
+    if not non:
+        return False
+    vals = sorted(RANK_ORDER[c[0]] for c in non)
+    if len(set(vals)) != len(vals):
+        return False
+    span = vals[-1] - vals[0]
+    if len(jokers) == 0:
+        return span == len(vals) - 1
+    # с джокером: джокер заполняет один пропуск (span == len(vals)) или край (span == len(vals)-1)
+    return span == len(vals) or span == len(vals) - 1
+
+
+def is_four_same_suit_with_ace(cards_list):
+    """4+ одной масти с тузом (старое правило)."""
+    if len(cards_list) < 4:
+        return False
+    jokers = [c for c in cards_list if is_joker(c)]
+    if len(jokers) > 1:
+        return False
+    non = [c for c in cards_list if not is_joker(c)]
+    if not non:
+        return False
+    suits = set(c[1] for c in non)
+    if len(suits) != 1:
+        return False
+    if len(jokers) == 1:
+        return True
+    return any(c[0] == 'A' for c in non)
+
+
+def can_split_into_two(expanded):
+    """Можно ли разбить expanded на две комбинации (подряд+подряд или подряд+одинаковые).
+    Одинаковые+одинаковые — запрещено."""
+    n = len(expanded)
+    if n < 6:
+        return False
+    idx = list(range(n))
+    # перебираем все подмножества размера 3..n-3
+    for r in range(3, n - 2):
+        for comb in combinations(idx, r):
+            rest = [i for i in idx if i not in comb]
+            a = [expanded[i] for i in comb]
+            b = [expanded[i] for i in rest]
+            if len(b) < 3:
+                continue
+            a_straight = is_straight_combo(a)
+            a_same = is_same_rank_combo(a)
+            b_straight = is_straight_combo(b)
+            b_same = is_same_rank_combo(b)
+            if (a_straight and b_straight) or (a_straight and b_same) or (a_same and b_straight):
+                return True
+    return False
+
+def is_valid_combination(cards_list):
+    if len(cards_list) < 3:
         return False
 
-    ranks = set(c[0] for c in non_jokers)
-    if len(ranks) == 1:
+    # --- старые правила ---
+    if is_same_rank_combo(cards_list):
+        return True
+    if is_straight_combo(cards_list):
+        return True
+    if is_four_same_suit_with_ace(cards_list):
         return True
 
-    if len(jokers) == 0:
-        vals = sorted(RANK_ORDER[c[0]] for c in non_jokers)
-        if len(set(vals)) == len(vals) and vals[-1] - vals[0] == len(vals) - 1:
-            return True
-    else:
-        vals = sorted(RANK_ORDER[c[0]] for c in non_jokers)
-        if len(set(vals)) == len(vals):
-            span = vals[-1] - vals[0]
-            if span == len(vals) or span == len(vals) - 1:
-                return True
-
-    if len(cards_list) >= 4:
-        suits = set(c[1] for c in non_jokers)
-        if len(suits) == 1:
-            if len(jokers) == 1:
-                return True
-            if any(c[0] == 'A' for c in non_jokers):
+    # --- новое правило: 5+ карт, дублирование одной карты (не джокера) ---
+    if len(cards_list) >= 5:
+        for i, card in enumerate(cards_list):
+            if is_joker(card):
+                continue
+            expanded = cards_list + [card]
+            if can_split_into_two(expanded):
                 return True
 
     return False

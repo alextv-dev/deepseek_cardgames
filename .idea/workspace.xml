@@ -4,7 +4,7 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="bc5c432d-07c9-461e-b7c7-5b95ef8a8fa8" name="Changes" comment="Свип-кинг. Исправлен баг. На второй сдаче игрок не мог играть и компьютер тоже не ходил.">
+    <list default="true" id="bc5c432d-07c9-461e-b7c7-5b95ef8a8fa8" name="Changes" comment="Свип-кинг. Исправлен баг с бонусом за чистый стол + Всплывающие подсказки с вечами карт">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/sweep_durak.py" beforeDir="false" afterPath="$PROJECT_DIR$/sweep_durak.py" afterDir="false" />
     </list>
@@ -194,7 +194,15 @@
       <option name="project" value="LOCAL" />
       <updated>1798358206583</updated>
     </task>
-    <option name="localTasksCounter" value="17" />
+    <task id="LOCAL-00017" summary="Свип-кинг. Исправлен баг с бонусом за чистый стол + Всплывающие подсказки с вечами карт">
+      <option name="closed" value="true" />
+      <created>1798359134558</created>
+      <option name="number" value="00017" />
+      <option name="presentableId" value="LOCAL-00017" />
+      <option name="project" value="LOCAL" />
+      <updated>1798359134558</updated>
+    </task>
+    <option name="localTasksCounter" value="18" />
     <servers />
   </component>
   <component name="Vcs.Log.Tabs.Properties">
@@ -225,6 +233,7 @@
     <MESSAGE value="Лаунчер" />
     <MESSAGE value="Лаунчер поправил размер окна. &#10;Исправил ошибку при возвращении из Кинг." />
     <MESSAGE value="Свип-кинг. Исправлен баг. На второй сдаче игрок не мог играть и компьютер тоже не ходил." />
-    <option name="LAST_COMMIT_MESSAGE" value="Свип-кинг. Исправлен баг. На второй сдаче игрок не мог играть и компьютер тоже не ходил." />
+    <MESSAGE value="Свип-кинг. Исправлен баг с бонусом за чистый стол + Всплывающие подсказки с вечами карт" />
+    <option name="LAST_COMMIT_MESSAGE" value="Свип-кинг. Исправлен баг с бонусом за чистый стол + Всплывающие подсказки с вечами карт" />
   </component>
 </project>
