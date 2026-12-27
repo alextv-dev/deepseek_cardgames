@@ -241,6 +241,7 @@ class JokerApp:
 
     def playable(self, player):
         legal = self.legal_cards(player)
+        jokers = [x for x in legal if is_joker(x[2])]
         if not self.table:
             return legal
         lead_card = self.table[0][1]
@@ -251,20 +252,20 @@ class JokerApp:
             in_suit = [x for x in legal if x[2][1] == ns and not is_joker(x[2])]
             if in_suit:
                 best = max(in_suit, key=lambda x: RANK_VALUE[x[2][0]])
-                return [best]
+                return [best] + jokers
             if self.trump is not None:
                 trumps = [x for x in legal if x[2][1] == self.trump and not is_joker(x[2])]
                 if trumps:
-                    return trumps
+                    return trumps + jokers
             return legal
         lead_suit = lead_card[1]
         in_suit = [x for x in legal if x[2][1] == lead_suit and not is_joker(x[2])]
         if in_suit:
-            return in_suit
+            return in_suit + jokers
         if self.trump is not None:
             trumps = [x for x in legal if x[2][1] == self.trump and not is_joker(x[2])]
             if trumps:
-                return trumps
+                return trumps + jokers
         return legal
 
     def on_click(self, event):
