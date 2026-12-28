@@ -5,7 +5,7 @@ import random
 ANIMALS = [
     ("🐘", "Слон"), ("🦁", "Лев"), ("🐻", "Медведь"), ("🐴", "Лошадь"),
     ("🐬", "Дельфин"), ("🐵", "Обезьяна"), ("🐰", "Заяц"), ("🐓", "Петух"),
-    ("🦢", "Лебедь"), ("🐢", "Черепаха"), ("🦀", "Рак"), ("🐭", "Мышь"),
+    ("🦢", "Лебедь"), ("🐢", "Черепаха"), ("🦀", "Краб"), ("🐭", "Мышь"),
     ("🐷", "Свинья"), ("🦜", "Попугай"), ("🐍", "Змея"), ("🦘", "Кенгуру"),
 ]
 
@@ -35,15 +35,20 @@ class Intuition2App:
         self.root.configure(bg=BG)
 
         self.scores = [0, 0, 0, 0]
-        self.board = []          # 16 животных (пока скрыты)
+        self.board = []          # 16 животных (emoji, name)
+        self.owners = []         # 16 — индекс игрока-владельца
         self.opened = [False] * 16
+        self.phase = "idle"      # idle / start / play / over
+        self.current_player = 0
+        self.selected_chip = None
+        self.pending_animal = None
+        self.pending_chip = None
 
         self._build_ui()
         self.new_game()
 
     # ---------- UI ----------
     def _build_ui(self):
-        # верхняя панель — счёт
         top = tk.Frame(self.root, bg=BG, padx=10, pady=6)
         top.pack(fill="x")
 
@@ -58,11 +63,15 @@ class Intuition2App:
                   bg="#555555", fg="white", activebackground="#666666",
                   relief="flat").pack(side="right", padx=4)
 
-        # основная область — три колонки
+        self.status = tk.Label(self.root, text="Начните новую игру",
+                               bg=BG, fg="#cfcfcf",
+                               font=("TkDefaultFont", 11))
+        self.status.pack(fill="x", padx=10, pady=(2, 4))
+
         main = tk.Frame(self.root, bg=BG)
         main.pack(fill="both", expand=True, padx=10, pady=(0, 10))
 
-        # --- слева: лог ---
+        # слева: лог
         left = tk.Frame(main, bg=BG, width=240)
         left.pack(side="left", fill="y", padx=(0, 8))
         left.pack_propagate(False)
@@ -73,7 +82,7 @@ class Intuition2App:
                            highlightthickness=0, borderwidth=0)
         self.log.pack(fill="both", expand=True)
 
-        # --- центр: доска 4×4 ---
+        # центр: доска 4×4
         center = tk.Frame(main, bg=BG)
         center.pack(side="left", fill="both", expand=True)
 
@@ -84,8 +93,9 @@ class Intuition2App:
         self.canvas = tk.Canvas(center, width=w, height=h,
                                 bg=BOARD_BG, highlightthickness=0)
         self.canvas.pack(anchor="center", expand=True)
+        self.canvas.bind("<Button-1>", self.on_canvas_click)
 
-        # --- справа: кнопки выбора ---
+        # справа: кнопки выбора
         right = tk.Frame(main, bg=BG, width=240)
         right.pack(side="right", fill="y", padx=(8, 0))
         right.pack_propagate(False)
@@ -93,10 +103,258 @@ class Intuition2App:
                  font=("TkDefaultFont", 12, "bold")).pack(anchor="w", pady=(0, 4))
         self.buttons_frame = tk.Frame(right, bg=BG)
         self.buttons_frame.pack(fill="both", expand=True)
-        # заглушка — пока пусто
-        tk.Label(self.buttons_frame, text="(здесь будут кнопки)",
-                 bg=BG, fg="#888888", font=("TkDefaultFont", 10)).pack(pady=20)
 
+        # кнопка "Начать игру"
+        self.btn_start = tk.Button(right, text="Начать игру",
+                                   command=self.start_game,
+                                   font=("TkDefaultFont", 12, "bold"),
+                                   bg="#6b8a3d", fg="white",
+                                   padx=10, pady=6)
+        self.btn_start.pack(fill="x", pady=(4, 0))
+
+    def set_status(self, text):
+        self.status.config(text=text)
+
+    def log_msg(self, text):
+        self.log.config(state="normal")
+        self.log.insert("end", text + "\n")
+        self.log.see("end")
+        self.log.config(state="disabled")
+
+    def update_scores(self):
+        for i, (name, color) in enumerate(PLAYERS):
+            self.score_labels[i].config(text=f"{name}: {self.scores[i]}")
+
+    # ---------- Новая игра ----------
+    def new_game(self):
+        # 16 животных, каждому игроку — 4
+        shuffled = [a for a in ANIMALS]
+        random.shuffle(shuffled)
+        self.owners = []
+        for p in range(4):
+            self.owners.extend([p] * 4)
+        random.shuffle(self.owners)
+        self.board = shuffled  # 16 животных
+        self.opened = [False] * 16
+        self.scores = [0, 0, 0, 0]
+        self.phase = "start"
+        self.current_player = 0
+        self.selected_chip = None
+        self.pending_animal = None
+        self.pending_chip = None
+
+        # мои фишки — открыты
+        for i in range(16):
+            if self.owners[i] == 0:
+                self.opened[i] = True
+
+        self.update_scores()
+        self.log.config(state="normal")
+        self.log.delete("1.0", "end")
+        self.log.config(state="disabled")
+        self.log_msg("Новая игра. Фишки перемешаны.")
+        self.set_status("Новая игра. Нажмите «Начать игру».")
+        self.btn_start.pack(fill="x", pady=(4, 0))
+        self.rebuild_buttons()
+        self.draw()
+
+    # ---------- Начать игру ----------
+    def start_game(self):
+        if self.phase != "start":
+            return
+        # мои фишки закрываются (рубашки зелёные)
+        for i in range(16):
+            if self.owners[i] == 0:
+                self.opened[i] = False
+        self.phase = "play"
+        self.current_player = 0
+        self.selected_chip = None
+        self.btn_start.pack_forget()
+        self.log_msg("Игра началась.")
+        self.set_status("Ход: Я")
+        self.rebuild_buttons()
+        self.draw()
+
+    # ---------- Обработка хода ----------
+    def on_canvas_click(self, event):
+        if self.phase != "play":
+            return
+        if self.current_player != 0:
+            return
+        idx = self.chip_at(event.x, event.y)
+        if idx is None:
+            return
+        if self.opened[idx]:
+            return
+        self.selected_chip = idx
+        self.draw()
+        self.rebuild_buttons()
+        self.set_status(f"Ход: Я — выберите животное для фишки {idx + 1}")
+
+    def chip_at(self, x, y):
+        for i in range(16):
+            col = i % 4
+            row = i // 4
+            cx = self.gap + col * (self.cell_size + self.gap)
+            cy = self.gap + row * (self.cell_size + self.gap)
+            if cx <= x <= cx + self.cell_size and cy <= y <= cy + self.cell_size:
+                return i
+        return None
+
+    def rebuild_buttons(self):
+        for w in self.buttons_frame.winfo_children():
+            w.destroy()
+
+        if self.phase == "over":
+            return
+
+        # прокрутка
+        canvas = tk.Canvas(self.buttons_frame, bg=BG, highlightthickness=0)
+        scrollbar = tk.Scrollbar(self.buttons_frame, orient="vertical",
+                                 command=canvas.yview)
+        inner = tk.Frame(canvas, bg=BG)
+        canvas.configure(yscrollcommand=scrollbar.set)
+        canvas.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+        canvas.create_window((0, 0), window=inner, anchor="nw")
+        inner.bind("<Configure>",
+                   lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
+
+        # неоткрытые животные
+        opened_animals = {self.board[i][0] for i in range(16) if self.opened[i]}
+        available = [(e, n) for e, n in ANIMALS if e not in opened_animals]
+
+        for e, n in available:
+            btn = tk.Button(inner, text=f"{e} {n}",
+                            font=("TkDefaultFont", 11, "bold"),
+                            padx=8, pady=4,
+                            command=lambda emoji=e, name=n: self.on_animal(emoji, name))
+            btn.pack(fill="x", pady=2, padx=4)
+
+    def on_animal(self, emoji, name):
+        if self.phase != "play":
+            return
+        if self.current_player != 0:
+            return
+        if self.selected_chip is None:
+            self.set_status("Сначала выберите фишку")
+            return
+        idx = self.selected_chip
+        self.make_move(0, idx, emoji, name)
+
+    def make_move(self, player, chip_idx, emoji, name):
+        version = name
+        chip_num = chip_idx + 1
+        owner = self.owners[chip_idx]
+        real_emoji, real_name = self.board[chip_idx]
+
+        status_base = f"{PLAYERS[player][0]} — {chip_num} — {version}"
+
+        if emoji == real_emoji:
+            # угадано
+            self.set_status(status_base + " — Открыто")
+            self.log_msg(status_base + " — Открыто")
+            self.opened[chip_idx] = True
+            # очки: количество неоткрытых фишек игрока (до открытия)
+            # если открыл свою — 0
+            if owner != player:
+                # считаем неоткрытые фишки игрока (до открытия — уже открыли)
+                unopened = sum(1 for i in range(16)
+                               if self.owners[i] == player and not self.opened[i])
+                self.scores[player] += unopened
+                self.update_scores()
+            self.draw()
+            self.rebuild_buttons()
+            # ход остаётся у того же игрока
+            if not self.check_game_over():
+                self.next_turn(keep=True)
+        else:
+            # не угадано
+            self.set_status(status_base + " — Не верно")
+            self.log_msg(status_base + " — Не верно")
+            self.draw()
+            self.rebuild_buttons()
+            if not self.check_game_over():
+                self.next_turn(keep=False)
+
+    # ---------- Очередь ходов ----------
+    def next_turn(self, keep=False):
+        if self.phase != "play":
+            return
+        if not keep:
+            self.current_player = (self.current_player + 1) % 4
+        # пропуск: если у игрока остались только его фишки (все неоткрытые — его)
+        for _ in range(4):
+            p = self.current_player
+            unopened = [i for i in range(16) if not self.opened[i]]
+            own_unopened = [i for i in unopened if self.owners[i] == p]
+            if not unopened:
+                break
+            if len(own_unopened) == len(unopened) and len(unopened) > 0:
+                # только его фишки — пропускает
+                self.current_player = (self.current_player + 1) % 4
+            else:
+                break
+        self.selected_chip = None
+        self.set_status(f"Ход: {PLAYERS[self.current_player][0]}")
+        self.draw()
+        self.rebuild_buttons()
+        if self.current_player != 0:
+            self.root.after(500, self.computer_move)
+        else:
+            self.set_status(f"Ход: Я — выберите фишку")
+
+    def computer_move(self):
+        if self.phase != "play":
+            return
+        p = self.current_player
+        if p == 0:
+            return
+        # выбираем случайную неоткрытую фишку
+        unopened = [i for i in range(16) if not self.opened[i]]
+        if not unopened:
+            self.check_game_over()
+            return
+        chip_idx = random.choice(unopened)
+        opened_animals = {self.board[i][0] for i in range(16) if self.opened[i]}
+        available = [(e, n) for e, n in ANIMALS if e not in opened_animals]
+        if self.owners[chip_idx] == p:
+            real_emoji = self.board[chip_idx][0]
+            available = [(e, n) for e, n in available if e != real_emoji]
+        if not available:
+            # если нечего выбрать (все открыты) — fallback
+            available = [(e, n) for e, n in ANIMALS if e not in opened_animals]
+        emoji, name = random.choice(available)
+
+        status_text = f"{PLAYERS[p][0]} — {chip_idx + 1} — {name}"
+        self.set_status(status_text)
+        self.selected_chip = chip_idx
+        self.draw()
+        self.root.after(1000, lambda: self._computer_finish(p, chip_idx, emoji, name))
+
+    def _computer_finish(self, p, chip_idx, emoji, name):
+        if self.phase != "play":
+            return
+        self.make_move(p, chip_idx, emoji, name)
+
+    # ---------- Проверка конца игры ----------
+    def check_game_over(self):
+        if all(self.opened):
+            self.phase = "over"
+            self.set_status("Игра окончена!")
+            best = max(self.scores)
+            winners = [PLAYERS[i][0] for i in range(4) if self.scores[i] == best]
+            msg = "Игра окончена!\n" + "\n".join(
+                f"{PLAYERS[i][0]}: {self.scores[i]}" for i in range(4)
+            ) + f"\n\nПобедитель: {', '.join(winners)}"
+            messagebox.showinfo("Итог", msg)
+            self.log_msg("Игра окончена.")
+            self.rebuild_buttons()
+            self.draw()
+            return True
+        return False
+
+    # ---------- Показать все ----------
     def reveal_all(self):
         if self.phase == "over":
             return
@@ -110,34 +368,12 @@ class Intuition2App:
         self.scores = [0, 0, 0, 0]
         self.phase = "over"
         self.update_scores()
+        self.set_status("Показаны все фишки")
         self.log_msg("Показаны все фишки. Счёт обнулён.")
+        self.rebuild_buttons()
         self.draw()
 
-    # ---------- Игра ----------
-    def new_game(self):
-        self.board = [a for a in ANIMALS]
-        random.shuffle(self.board)
-        self.opened = [False] * 16
-        self.scores = [0, 0, 0, 0]
-        self.update_scores()
-        self.log.config(state="normal")
-        self.log.delete("1.0", "end")
-        self.log.config(state="disabled")
-        self.log_msg("Новая игра. Доска 4×4.")
-        self.phase = "play"
-        self.draw()
-
-    def update_scores(self):
-        for i, (name, color) in enumerate(PLAYERS):
-            self.score_labels[i].config(text=f"{name}: {self.scores[i]}")
-
-    def log_msg(self, text):
-        self.log.config(state="normal")
-        self.log.insert("end", text + "\n")
-        self.log.see("end")
-        self.log.config(state="disabled")
-
-    # ---------- Отрисовка доски ----------
+    # ---------- Отрисовка ----------
     def draw(self):
         self.canvas.delete("all")
         w = 4 * self.cell_size + 5 * self.gap
@@ -156,22 +392,22 @@ class Intuition2App:
             row = i // 4
             x = self.gap + col * (self.cell_size + self.gap)
             y = self.gap + row * (self.cell_size + self.gap)
+            owner = self.owners[i]
+            owner_color = PLAYERS[owner][1]
 
-            # тень
             self.canvas.create_oval(x + 4, y + 6,
                                     x + self.cell_size + 4, y + self.cell_size + 6,
                                     fill="#1a1d2e", outline="")
-            # ободок
             self.canvas.create_oval(x, y,
                                     x + self.cell_size, y + self.cell_size,
                                     fill=CELL_RING, outline="")
-            # тело
-            self.canvas.create_oval(x + 4, y + 4,
-                                    x + self.cell_size - 4, y + self.cell_size - 4,
-                                    fill=CELL_BG, outline="")
 
-            # рубашка (закрытая)
             if self.opened[i]:
+                # фон — цвет владельца
+                self.canvas.create_oval(x + 4, y + 4,
+                                        x + self.cell_size - 4,
+                                        y + self.cell_size - 4,
+                                        fill=owner_color, outline="")
                 emoji, name = self.board[i]
                 self.canvas.create_oval(x + 20, y + 20,
                                         x + self.cell_size - 20,
@@ -181,22 +417,47 @@ class Intuition2App:
                                         y + self.cell_size // 2 + 2,
                                         text=emoji,
                                         font=("TkDefaultFont", 34))
+                # номер в правом верхнем углу
+                self.canvas.create_text(x + self.cell_size - 12, y + 12,
+                                        text=str(i + 1),
+                                        fill="#2a1f14",
+                                        font=("TkDefaultFont", 11, "bold"),
+                                        anchor="ne")
             else:
-                self.draw_back(x, y, self.cell_size)
+                # рубашка
+                if owner == 0 and self.phase == "play":
+                    # моя фишка — зелёная рубашка
+                    self.draw_back(x, y, self.cell_size, color="#2ecc71")
+                else:
+                    self.draw_back(x, y, self.cell_size)
+                self.canvas.create_text(x + self.cell_size // 2,
+                                        y + self.cell_size // 2,
+                                        text=str(i + 1),
+                                        fill="#ffe082",
+                                        font=("TkDefaultFont", 20, "bold"))
+
+            # выделение выбранной фишки
+            if i == self.selected_chip:
+                self.canvas.create_oval(x - 3, y - 3,
+                                        x + self.cell_size + 3,
+                                        y + self.cell_size + 3,
+                                        outline="#00e676", width=4)
 
             # блик
             self.canvas.create_arc(x + 8, y + 8,
-                                   x + self.cell_size - 8, y + self.cell_size - 8,
+                                   x + self.cell_size - 8,
+                                   y + self.cell_size - 8,
                                    start=110, extent=70, style="arc",
                                    outline="#e8d5b0", width=3)
 
-    def draw_back(self, x, y, size):
+    def draw_back(self, x, y, size, color=None):
         cx = x + size // 2
         cy = y + size // 2
         r = size // 2 - 4
 
+        fill = color if color else BACK
         self.canvas.create_oval(x + 4, y + 4, x + size - 4, y + size - 4,
-                                fill=BACK, outline="")
+                                fill=fill, outline="")
 
         step = 12
         for dy in range(-r, r + 1, step):
