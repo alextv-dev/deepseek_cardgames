@@ -44,7 +44,7 @@ class Intuition2App:
         self.pending_animal = None
         self.pending_chip = None
 
-        self.log_entries = []   # (chip_num, player, text)
+        self.log_entries = []   # (chip_num, player, emoji, text)
         self.log_filter_var = tk.BooleanVar(value=False)
 
         self._build_ui()
@@ -65,7 +65,6 @@ class Intuition2App:
         tk.Button(top, text="Новая игра", command=self.new_game,
                   bg="#555555", fg="white", activebackground="#666666",
                   relief="flat").pack(side="right", padx=4)
-
         tk.Button(top, text="Показать все", command=self.reveal_all,
                   bg="#555555", fg="white", activebackground="#666666",
                   relief="flat").pack(side="right", padx=4)
@@ -128,8 +127,8 @@ class Intuition2App:
     def set_status(self, text):
         self.status.config(text=text)
 
-    def log_msg(self, text, chip_num=None, player=None):
-        self.log_entries.append((chip_num, player, text))
+    def log_msg(self, text, chip_num=None, player=None, emoji=None):
+        self.log_entries.append((chip_num, player, emoji, text))
         self.refresh_log()
 
     def refresh_log(self):
@@ -142,7 +141,7 @@ class Intuition2App:
         sel_num = (self.selected_chip + 1) if self.selected_chip is not None else None
         sel_is_open = self.opened[self.selected_chip] if self.selected_chip is not None else False
         sel_owner = self.owners[self.selected_chip] if self.selected_chip is not None else None
-        for chip_num, pl, text in self.log_entries:
+        for chip_num, pl, emoji, text in self.log_entries:
             if filter_on:
                 if sel_is_open:
                     if pl != sel_owner:
@@ -301,7 +300,8 @@ class Intuition2App:
 
         if emoji == real_emoji:
             self.set_status(status_base + " — Открыто")
-            self.log_msg(status_base + " — Открыто", chip_num=chip_num, player = player)
+            self.log_msg(status_base + " — Открыто", chip_num=chip_num,
+                         player=player, emoji=emoji)
             self.opened[chip_idx] = True
             if owner != player:
                 unopened = sum(1 for i in range(16)
@@ -314,7 +314,8 @@ class Intuition2App:
                 self.next_turn(keep=True)
         else:
             self.set_status(status_base + " — Не верно")
-            self.log_msg(status_base + " — Не верно", chip_num=chip_num, player = player)
+            self.log_msg(status_base + " — Не верно", chip_num=chip_num,
+                         player=player, emoji=emoji)
             self.draw()
             self.rebuild_buttons()
             if not self.check_game_over():
@@ -349,6 +350,76 @@ class Intuition2App:
             self.show_buttons()
             self.set_status("Ход: Я — выберите фишку")
 
+    # ---------- Эвристика компьютера (уровень 4) ----------
+    def choose_computer_move(self, p):
+        unopened_chips = [i for i in range(16) if not self.opened[i]]
+        if not unopened_chips:
+            return None
+
+        opened_animals = {self.board[i][0] for i in range(16) if self.opened[i]}
+        available = [(e, n) for e, n in ANIMALS if e not in opened_animals]
+        if not available:
+            return None
+
+        # история: chip_num -> set(emoji версий)
+        history = {}
+        for chip_num, pl, emoji, text in self.log_entries:
+            if chip_num is None or emoji is None:
+                continue
+            history.setdefault(chip_num, set()).add(emoji)
+
+        # число неоткрытых фишек у каждого игрока
+        unopened_by_player = [0, 0, 0, 0]
+        for i in unopened_chips:
+            unopened_by_player[self.owners[i]] += 1
+
+        best = None
+        best_score = -1e9
+
+        for chip_idx in unopened_chips:
+            owner = self.owners[chip_idx]
+            chip_num = chip_idx + 1
+            is_mine = (owner == p)
+            real_emoji = self.board[chip_idx][0]
+
+            if is_mine:
+                expected_points = 0
+            else:
+                expected_points = unopened_by_player[p]
+
+            prob = 1.0 / max(1, len(available))
+
+            for emoji, name in available:
+                if is_mine and emoji == real_emoji:
+                    continue  # обман: не называем своё
+
+                penalty = 0
+                if chip_num in history and emoji in history[chip_num]:
+                    penalty -= 0.5
+
+                bonus = 0
+                for other_num, emojis in history.items():
+                    if other_num != chip_num and emoji in emojis:
+                        bonus += 0.05
+
+                score = expected_points * prob + penalty + bonus
+
+                if is_mine:
+                    score -= 0.2
+
+                if not is_mine:
+                    score += unopened_by_player[owner] * 0.1
+
+                if score > best_score:
+                    best_score = score
+                    best = (chip_idx, emoji, name)
+
+        if best is None:
+            chip_idx = random.choice(unopened_chips)
+            emoji, name = random.choice(available)
+            best = (chip_idx, emoji, name)
+        return best
+
     def computer_move(self):
         if self.phase != "play":
             return
@@ -357,19 +428,11 @@ class Intuition2App:
             return
         self.log_filter_var.set(False)
         self.log_filter_btn.config(text="Фильтр: выкл")
-        unopened = [i for i in range(16) if not self.opened[i]]
-        if not unopened:
+        choice = self.choose_computer_move(p)
+        if choice is None:
             self.check_game_over()
             return
-        chip_idx = random.choice(unopened)
-        opened_animals = {self.board[i][0] for i in range(16) if self.opened[i]}
-        available = [(e, n) for e, n in ANIMALS if e not in opened_animals]
-        if self.owners[chip_idx] == p:
-            real_emoji = self.board[chip_idx][0]
-            available = [(e, n) for e, n in available if e != real_emoji]
-        if not available:
-            available = [(e, n) for e, n in ANIMALS if e not in opened_animals]
-        emoji, name = random.choice(available)
+        chip_idx, emoji, name = choice
 
         status_text = f"{PLAYERS[p][0]} — {chip_idx + 1} — {name}"
         self.set_status(status_text)
