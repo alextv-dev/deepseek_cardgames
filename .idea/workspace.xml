@@ -4,7 +4,7 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="bc5c432d-07c9-461e-b7c7-5b95ef8a8fa8" name="Changes" comment="Интуиция 2.0 Базовая реализация игровой механики .Компьютер ходит случайно">
+    <list default="true" id="bc5c432d-07c9-461e-b7c7-5b95ef8a8fa8" name="Changes" comment="Интуиция 2.0 Исправлена логика компьютера. Фильтр лога по фишке">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/intuition_2_0.py" beforeDir="false" afterPath="$PROJECT_DIR$/intuition_2_0.py" afterDir="false" />
     </list>
@@ -267,7 +267,15 @@
       <option name="project" value="LOCAL" />
       <updated>1798443908750</updated>
     </task>
-    <option name="localTasksCounter" value="26" />
+    <task id="LOCAL-00026" summary="Интуиция 2.0 Исправлена логика компьютера. Фильтр лога по фишке">
+      <option name="closed" value="true" />
+      <created>1798445226960</created>
+      <option name="number" value="00026" />
+      <option name="presentableId" value="LOCAL-00026" />
+      <option name="project" value="LOCAL" />
+      <updated>1798445226960</updated>
+    </task>
+    <option name="localTasksCounter" value="27" />
     <servers />
   </component>
   <component name="Vcs.Log.Tabs.Properties">
@@ -306,6 +314,7 @@
     <MESSAGE value="Яп. джокер. Запрос масти только если Джокер ведет" />
     <MESSAGE value="Интуиция 2.0" />
     <MESSAGE value="Интуиция 2.0 Базовая реализация игровой механики .Компьютер ходит случайно" />
-    <option name="LAST_COMMIT_MESSAGE" value="Интуиция 2.0 Базовая реализация игровой механики .Компьютер ходит случайно" />
+    <MESSAGE value="Интуиция 2.0 Исправлена логика компьютера. Фильтр лога по фишке" />
+    <option name="LAST_COMMIT_MESSAGE" value="Интуиция 2.0 Исправлена логика компьютера. Фильтр лога по фишке" />
   </component>
 </project>

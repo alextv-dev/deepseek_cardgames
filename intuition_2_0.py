@@ -44,7 +44,7 @@ class Intuition2App:
         self.pending_animal = None
         self.pending_chip = None
 
-        self.log_entries = []
+        self.log_entries = []   # (chip_num, player, text)
         self.log_filter_var = tk.BooleanVar(value=False)
 
         self._build_ui()
@@ -61,6 +61,10 @@ class Intuition2App:
                            font=("TkDefaultFont", 13, "bold"))
             lbl.pack(side="left", padx=10)
             self.score_labels.append(lbl)
+
+        tk.Button(top, text="Новая игра", command=self.new_game,
+                  bg="#555555", fg="white", activebackground="#666666",
+                  relief="flat").pack(side="right", padx=4)
 
         tk.Button(top, text="Показать все", command=self.reveal_all,
                   bg="#555555", fg="white", activebackground="#666666",
@@ -124,19 +128,28 @@ class Intuition2App:
     def set_status(self, text):
         self.status.config(text=text)
 
-    def log_msg(self, text, chip_num=None):
-        self.log_entries.append((chip_num, text))
+    def log_msg(self, text, chip_num=None, player=None):
+        self.log_entries.append((chip_num, player, text))
         self.refresh_log()
 
     def refresh_log(self):
         self.log.config(state="normal")
         self.log.delete("1.0", "end")
+        if self.selected_chip is None:
+            self.log_filter_var.set(False)
+            self.log_filter_btn.config(text="Фильтр: выкл")
         filter_on = self.log_filter_var.get()
         sel_num = (self.selected_chip + 1) if self.selected_chip is not None else None
-        for chip_num, text in self.log_entries:
+        sel_is_open = self.opened[self.selected_chip] if self.selected_chip is not None else False
+        sel_owner = self.owners[self.selected_chip] if self.selected_chip is not None else None
+        for chip_num, pl, text in self.log_entries:
             if filter_on:
-                if sel_num is None or chip_num != sel_num:
-                    continue
+                if sel_is_open:
+                    if pl != sel_owner:
+                        continue
+                else:
+                    if sel_num is None or chip_num != sel_num:
+                        continue
             self.log.insert("end", text + "\n")
         self.log.see("end")
         self.log.config(state="disabled")
@@ -182,7 +195,7 @@ class Intuition2App:
         self.log_msg("Новая игра. Фишки перемешаны.")
         self.set_status("Новая игра. Нажмите «Начать игру».")
         self.btn_start.pack(fill="x", pady=(4, 0))
-        self.rebuild_buttons()
+        self.hide_buttons()
         self.draw()
 
     # ---------- Начать игру ----------
@@ -198,41 +211,21 @@ class Intuition2App:
         self.btn_start.pack_forget()
         self.log_msg("Игра началась.")
         self.set_status("Ход: Я")
-        self.rebuild_buttons()
+        self.show_buttons()
         self.draw()
 
-    # ---------- Обработка хода ----------
-    def on_canvas_click(self, event):
-        if self.phase != "play":
-            return
-        if self.current_player != 0:
-            return
-        idx = self.chip_at(event.x, event.y)
-        if idx is None:
-            return
-        if self.opened[idx]:
-            return
-        self.selected_chip = idx
-        self.draw()
-        self.rebuild_buttons()
-        self.refresh_log()
-        self.set_status(f"Ход: Я — выберите животное для фишки {idx + 1}")
-
-    def chip_at(self, x, y):
-        for i in range(16):
-            col = i % 4
-            row = i // 4
-            cx = self.gap + col * (self.cell_size + self.gap)
-            cy = self.gap + row * (self.cell_size + self.gap)
-            if cx <= x <= cx + self.cell_size and cy <= y <= cy + self.cell_size:
-                return i
-        return None
-
-    def rebuild_buttons(self):
+    # ---------- Кнопки выбора ----------
+    def hide_buttons(self):
         for w in self.buttons_frame.winfo_children():
             w.destroy()
 
-        if self.phase == "over":
+    def show_buttons(self):
+        self.rebuild_buttons()
+
+    def rebuild_buttons(self):
+        self.hide_buttons()
+
+        if self.phase not in ("play",):
             return
 
         canvas = tk.Canvas(self.buttons_frame, bg=BG, highlightthickness=0)
@@ -256,6 +249,37 @@ class Intuition2App:
                             command=lambda emoji=e, name=n: self.on_animal(emoji, name))
             btn.pack(fill="x", pady=2, padx=4)
 
+    # ---------- Обработка хода ----------
+    def on_canvas_click(self, event):
+        if self.phase != "play":
+            return
+        if self.current_player != 0:
+            return
+        idx = self.chip_at(event.x, event.y)
+        if idx is None:
+            return
+        self.selected_chip = idx
+        self.log_filter_var.set(True)
+        self.log_filter_btn.config(text="Фильтр: вкл")
+        self.draw()
+        self.refresh_log()
+        if self.opened[idx]:
+            self.hide_buttons()
+            self.set_status(f"Фишка {idx + 1} — игрок {PLAYERS[self.owners[idx]][0]}")
+        else:
+            self.show_buttons()
+            self.set_status(f"Ход: Я — выберите животное для фишки {idx + 1}")
+
+    def chip_at(self, x, y):
+        for i in range(16):
+            col = i % 4
+            row = i // 4
+            cx = self.gap + col * (self.cell_size + self.gap)
+            cy = self.gap + row * (self.cell_size + self.gap)
+            if cx <= x <= cx + self.cell_size and cy <= y <= cy + self.cell_size:
+                return i
+        return None
+
     def on_animal(self, emoji, name):
         if self.phase != "play":
             return
@@ -277,7 +301,7 @@ class Intuition2App:
 
         if emoji == real_emoji:
             self.set_status(status_base + " — Открыто")
-            self.log_msg(status_base + " — Открыто", chip_num=chip_num)
+            self.log_msg(status_base + " — Открыто", chip_num=chip_num, player = player)
             self.opened[chip_idx] = True
             if owner != player:
                 unopened = sum(1 for i in range(16)
@@ -290,7 +314,7 @@ class Intuition2App:
                 self.next_turn(keep=True)
         else:
             self.set_status(status_base + " — Не верно")
-            self.log_msg(status_base + " — Не верно", chip_num=chip_num)
+            self.log_msg(status_base + " — Не верно", chip_num=chip_num, player = player)
             self.draw()
             self.rebuild_buttons()
             if not self.check_game_over():
@@ -313,12 +337,16 @@ class Intuition2App:
             else:
                 break
         self.selected_chip = None
+        self.log_filter_var.set(False)
+        self.log_filter_btn.config(text="Фильтр: выкл")
         self.set_status(f"Ход: {PLAYERS[self.current_player][0]}")
         self.draw()
-        self.rebuild_buttons()
+        self.refresh_log()
         if self.current_player != 0:
+            self.hide_buttons()
             self.root.after(500, self.computer_move)
         else:
+            self.show_buttons()
             self.set_status("Ход: Я — выберите фишку")
 
     def computer_move(self):
@@ -327,6 +355,8 @@ class Intuition2App:
         p = self.current_player
         if p == 0:
             return
+        self.log_filter_var.set(False)
+        self.log_filter_btn.config(text="Фильтр: выкл")
         unopened = [i for i in range(16) if not self.opened[i]]
         if not unopened:
             self.check_game_over()
@@ -365,7 +395,7 @@ class Intuition2App:
             ) + f"\n\nПобедитель: {', '.join(winners)}"
             messagebox.showinfo("Итог", msg)
             self.log_msg("Игра окончена.")
-            self.rebuild_buttons()
+            self.hide_buttons()
             self.draw()
             return True
         return False
@@ -386,7 +416,7 @@ class Intuition2App:
         self.update_scores()
         self.set_status("Показаны все фишки")
         self.log_msg("Показаны все фишки. Счёт обнулён.")
-        self.rebuild_buttons()
+        self.hide_buttons()
         self.draw()
 
     # ---------- Отрисовка ----------
