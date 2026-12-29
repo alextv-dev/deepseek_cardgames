@@ -4,8 +4,7 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="bc5c432d-07c9-461e-b7c7-5b95ef8a8fa8" name="Changes" comment="Интуиция 2.0 Компьютер ходит более осмысленно">
-      <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
+    <list default="true" id="bc5c432d-07c9-461e-b7c7-5b95ef8a8fa8" name="Changes" comment="Кинг Правки">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/king.py" beforeDir="false" afterPath="$PROJECT_DIR$/king.py" afterDir="false" />
     </list>
@@ -292,7 +291,15 @@
       <option name="project" value="LOCAL" />
       <updated>1798448755429</updated>
     </task>
-    <option name="localTasksCounter" value="29" />
+    <task id="LOCAL-00029" summary="Кинг Правки">
+      <option name="closed" value="true" />
+      <created>1798534075136</created>
+      <option name="number" value="00029" />
+      <option name="presentableId" value="LOCAL-00029" />
+      <option name="project" value="LOCAL" />
+      <updated>1798534075136</updated>
+    </task>
+    <option name="localTasksCounter" value="30" />
     <servers />
   </component>
   <component name="Vcs.Log.Tabs.Properties">
@@ -315,7 +322,6 @@
     <MESSAGE value="Свип-дурак" />
     <MESSAGE value="Свип-дурак Метка веса вынесена на стол" />
     <MESSAGE value="Свип-дурак Пошаговая анимация" />
-    <MESSAGE value="Кинг Правки" />
     <MESSAGE value="Cards.py - динамические пути" />
     <MESSAGE value="Кинг - вернул потеряный фрагмент файла" />
     <MESSAGE value="Лаунчер" />
@@ -332,6 +338,7 @@
     <MESSAGE value="Интуиция 2.0 Исправлена логика компьютера. Фильтр лога по фишке" />
     <MESSAGE value="Интуиция 2.0 Правка лога и фильтра" />
     <MESSAGE value="Интуиция 2.0 Компьютер ходит более осмысленно" />
-    <option name="LAST_COMMIT_MESSAGE" value="Интуиция 2.0 Компьютер ходит более осмысленно" />
+    <MESSAGE value="Кинг Правки" />
+    <option name="LAST_COMMIT_MESSAGE" value="Кинг Правки" />
   </component>
 </project>
