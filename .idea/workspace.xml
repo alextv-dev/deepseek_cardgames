@@ -4,9 +4,10 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="bc5c432d-07c9-461e-b7c7-5b95ef8a8fa8" name="Changes" comment="Интуиция 2.0 Правка лога и фильтра">
+    <list default="true" id="bc5c432d-07c9-461e-b7c7-5b95ef8a8fa8" name="Changes" comment="Интуиция 2.0 Компьютер ходит более осмысленно">
+      <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/intuition_2_0.py" beforeDir="false" afterPath="$PROJECT_DIR$/intuition_2_0.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/king.py" beforeDir="false" afterPath="$PROJECT_DIR$/king.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -283,7 +284,15 @@
       <option name="project" value="LOCAL" />
       <updated>1798447653770</updated>
     </task>
-    <option name="localTasksCounter" value="28" />
+    <task id="LOCAL-00028" summary="Интуиция 2.0 Компьютер ходит более осмысленно">
+      <option name="closed" value="true" />
+      <created>1798448755429</created>
+      <option name="number" value="00028" />
+      <option name="presentableId" value="LOCAL-00028" />
+      <option name="project" value="LOCAL" />
+      <updated>1798448755429</updated>
+    </task>
+    <option name="localTasksCounter" value="29" />
     <servers />
   </component>
   <component name="Vcs.Log.Tabs.Properties">
@@ -298,7 +307,6 @@
     </option>
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="Лаунчер + три игры" />
     <MESSAGE value="Японский джокер" />
     <MESSAGE value="Японский джокер правки интерфейса" />
     <MESSAGE value="Японский джокер Счётчик взяток" />
@@ -323,6 +331,7 @@
     <MESSAGE value="Интуиция 2.0 Базовая реализация игровой механики .Компьютер ходит случайно" />
     <MESSAGE value="Интуиция 2.0 Исправлена логика компьютера. Фильтр лога по фишке" />
     <MESSAGE value="Интуиция 2.0 Правка лога и фильтра" />
-    <option name="LAST_COMMIT_MESSAGE" value="Интуиция 2.0 Правка лога и фильтра" />
+    <MESSAGE value="Интуиция 2.0 Компьютер ходит более осмысленно" />
+    <option name="LAST_COMMIT_MESSAGE" value="Интуиция 2.0 Компьютер ходит более осмысленно" />
   </component>
 </project>

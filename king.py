@@ -106,8 +106,6 @@ class KingApp:
         self.dealer = (self.pick_first_chooser() - 1) % 3
         self.new_deal()
 
-        #self.root.bind("<Configure>", lambda e: self.draw() if e.widget is self.root else None)
-
     # ---------- UI ----------
     def _build_ui(self):
         top = tk.Frame(self.root, padx=8, pady=6)
@@ -294,7 +292,6 @@ class KingApp:
         self.update_score()
         self.draw()
         self.begin_choose()
-        print("DEAL:", len(self.hands[0]), len(self.hands[1]), len(self.hands[2]), len(self.kitty))
 
     # ---------- Выбор контракта ----------
     def begin_choose(self):
@@ -848,44 +845,21 @@ class KingApp:
                 for k in range(count):
                     cards.draw_back(self.canvas, x0 + k * step, y0, cw, ch)
 
-            hand = self.hands[0]
-            n = len(hand)
-            if n:
-                total_w = n * (cw + 4)
-                x0 = (w - total_w) // 2
-                y0 = h - ch - 30
-                for k, card in enumerate(hand):
-                    cx = x0 + k * (cw + 4)
-                    hover = (getattr(self, "hover_index", None) == k)
-                    cards.draw_card(self.canvas, cx, y0, card[0], SUIT_FILE[card[1]],
-                                    cw, ch, highlight=hover)
-
-        def on_motion(self, event):
-            if self.phase != "play" and not (self.phase == "discard" and self.declarer == 0):
-                return
-            idx = self.card_at(event.x, event.y, self.hands[0], bottom=True)
-            if idx != getattr(self, "hover_index", None):
-                self.hover_index = idx
-                self.draw()
-
-        def card_at(self, x, y, hand, bottom=False):
-            if not hand:
-                return None
-            w = max(self.canvas.winfo_width(), 800)
-            h = max(self.canvas.winfo_height(), 520)
-            cw, ch = CARD_W, CARD_H
-            n = len(hand)
+        hand = self.hands[0]
+        n = len(hand)
+        if n:
             total_w = n * (cw + 4)
             x0 = (w - total_w) // 2
             y0 = h - ch - 30
-            for k in range(n):
+            for k, card in enumerate(hand):
                 cx = x0 + k * (cw + 4)
-                if cx <= x <= cx + cw and y0 <= y <= y0 + ch:
-                    return k
-            return None
+                hover = (getattr(self, "hover_index", None) == k)
+                cards.draw_card(self.canvas, cx, y0, card[0], SUIT_FILE[card[1]],
+                                cw, ch, highlight=hover)
 
-        if __name__ == "__main__":
-            root = tk.Tk()
-            root.geometry("1100x820")
-            app = KingApp(root)
-            root.mainloop()
+
+if __name__ == "__main__":
+    root = tk.Tk()
+    root.geometry("1100x820")
+    app = KingApp(root)
+    root.mainloop()
