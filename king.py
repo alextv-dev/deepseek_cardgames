@@ -637,29 +637,34 @@ class KingApp:
                 return min(legal, key=lambda i: RANK_VALUE[hand[i][0]])
 
     # ---------- Подсчёт ----------
-    def show_deal_table(self, before, delta, after, on_close):
-        win = tk.Toplevel(self.root)
-        win.title("Итог сдачи")
-        win.transient(self.root)
-        win.grab_set()
-
-        text = tk.Text(win, font=("Courier", 12), width=44, height=6,
-                       highlightthickness=0, borderwidth=0)
-        text.pack(padx=10, pady=10)
-        text.insert("end", "Игрок       | До  | Сдача | Итог\n")
-        text.insert("end", "-" * 40 + "\n")
+    def show_deal_table(self, before, delta, after):
+        # очистить панель
+        for w in self.action_buttons.winfo_children():
+            w.destroy()
+        # метка
+        self.action_label.config(text="Итог сдачи:")
+        # таблица — текстом (моноширинный)
+        lines = []
+        lines.append(f"{'Игрок':<10} {'До':>4} {'Сдача':>6} {'Итог':>5}")
+        lines.append("-" * 32)
         for i in range(3):
-            text.insert("end", f"{self.names[i]:<10} | {before[i]:>3} | "
-                               f"{delta[i]:>+5} | {after[i]:>4}\n")
-        text.config(state="disabled")
+            lines.append(f"{self.names[i]:<10} {before[i]:>4} {delta[i]:>+6} {after[i]:>5}")
+        text = tk.Label(self.action_buttons, text="\n".join(lines),
+                        font=("Courier", 11), justify="left", anchor="w",
+                        bg=self.side_panel.cget("bg"))
+        text.pack(anchor="w", pady=4)
+        # кнопка "Продолжить"
+        tk.Button(self.action_buttons, text="Продолжить",
+                  command=self._after_deal_table,
+                  font=("TkDefaultFont", 12, "bold"),
+                  padx=10, pady=8).pack(fill="x", pady=4)
 
-        def close():
-            win.grab_release()
-            win.destroy()
-            on_close()
-
-        tk.Button(win, text="OK", command=close).pack(pady=(0, 10))
-        win.protocol("WM_DELETE_WINDOW", close)
+    def _after_deal_table(self):
+        if self.total_deals >= self.max_deals:
+            self.finish_game()
+            return
+        self.dealer = (self.dealer + 1) % 3
+        self.root.after(600, self.new_deal)
 
     def finish_deal(self):
         contract = self.contract
@@ -767,6 +772,7 @@ class KingApp:
         ))
         self.update_score()
         self.draw()
+        self.show_deal_table(before, delta, after)
 
         def after_table():
             if self.total_deals >= self.max_deals:
