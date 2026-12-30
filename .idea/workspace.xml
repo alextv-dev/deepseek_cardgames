@@ -4,7 +4,7 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="bc5c432d-07c9-461e-b7c7-5b95ef8a8fa8" name="Changes" comment="Crownheart 2.0 Скопровал Свип-дурак, как основу">
+    <list default="true" id="bc5c432d-07c9-461e-b7c7-5b95ef8a8fa8" name="Changes" comment="Кинг Таблицу перенёс в боковую панель">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/crownheart_2_0.py" beforeDir="false" afterPath="$PROJECT_DIR$/crownheart_2_0.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/king.py" beforeDir="false" afterPath="$PROJECT_DIR$/king.py" afterDir="false" />
@@ -318,7 +318,15 @@
       <option name="project" value="LOCAL" />
       <updated>1798545268356</updated>
     </task>
-    <option name="localTasksCounter" value="32" />
+    <task id="LOCAL-00032" summary="Кинг Таблицу перенёс в боковую панель">
+      <option name="closed" value="true" />
+      <created>1798613739009</created>
+      <option name="number" value="00032" />
+      <option name="presentableId" value="LOCAL-00032" />
+      <option name="project" value="LOCAL" />
+      <updated>1798613739009</updated>
+    </task>
+    <option name="localTasksCounter" value="33" />
     <servers />
   </component>
   <component name="Vcs.Log.Tabs.Properties">
@@ -333,7 +341,6 @@
     </option>
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="Японский джокер Счётчик взяток" />
     <MESSAGE value="Японский джокер Полные правила" />
     <MESSAGE value="Добавил Интуицию в лаунчер" />
     <MESSAGE value="Свип-дурак" />
@@ -358,6 +365,7 @@
     <MESSAGE value="Кинг Правки" />
     <MESSAGE value="Кинг Ещё правки" />
     <MESSAGE value="Crownheart 2.0 Скопровал Свип-дурак, как основу" />
-    <option name="LAST_COMMIT_MESSAGE" value="Crownheart 2.0 Скопровал Свип-дурак, как основу" />
+    <MESSAGE value="Кинг Таблицу перенёс в боковую панель" />
+    <option name="LAST_COMMIT_MESSAGE" value="Кинг Таблицу перенёс в боковую панель" />
   </component>
 </project>

@@ -7,10 +7,16 @@ from itertools import combinations
 import cards
 from cards import CARD_W, CARD_H
 
-RANKS = ['6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A']
-SUITS = ['S', 'H', 'D', 'C']
-SUIT_SYM = {'S': '♠', 'H': '♥', 'D': '♦', 'C': '♣'}
-RANK_ORDER = {r: i for i, r in enumerate(RANKS)}
+RANKS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+SUITS = ['green', 'red', 'black', 'gold']
+RANK_SYM = {1: '🐁', 2: '🦢', 3: '☘', 4: '🐴', 5: '⭐', 6: '🌷', 7: '👑', 8: '💖', 9: '🐘', 10: '⚡'}
+
+RANK_BG = {
+    "gold":   "#d4af37",
+    "green":  "#a9dfbf",
+    "black":   "#000000",
+    "red":    "#f5b7b1",
+}
 
 CANVAS_W = 900
 CANVAS_H = 600
@@ -24,134 +30,25 @@ NAMES = ["Вы", "Нанди", "Триджата", "Нарада"]
 
 def card_weight(card):
     rank, suit = card
-    if rank == 'JOKER':
-        return 1
-    if rank == 'K' and suit == 'H':
-        return 8
-    if rank == 'K':
-        return 4
-    if rank == 'Q' and suit == 'S':
-        return 4
-    if rank == 'Q':
-        return 2
-    if suit == 'H':
-        return 2
-    return 1
-
-
-def is_joker(card):
-    return card[0] == 'JOKER'
-
-
-def is_same_rank_combo(cards_list):
-    if len(cards_list) < 3:
-        return False
-    jokers = [c for c in cards_list if is_joker(c)]
-    if len(jokers) > 1:
-        return False
-    non = [c for c in cards_list if not is_joker(c)]
-    if not non:
-        return False
-    return len(set(c[0] for c in non)) == 1
-
-
-def is_straight_combo(cards_list):
-    if len(cards_list) < 3:
-        return False
-    jokers = [c for c in cards_list if is_joker(c)]
-    if len(jokers) > 1:
-        return False
-    non = [c for c in cards_list if not is_joker(c)]
-    if not non:
-        return False
-    vals = sorted(RANK_ORDER[c[0]] for c in non)
-    if len(set(vals)) != len(vals):
-        return False
-    span = vals[-1] - vals[0]
-    if len(jokers) == 0:
-        return span == len(vals) - 1
-    return span == len(vals) or span == len(vals) - 1
-
-
-def is_four_same_suit_with_ace(cards_list):
-    if len(cards_list) < 4:
-        return False
-    jokers = [c for c in cards_list if is_joker(c)]
-    if len(jokers) > 1:
-        return False
-    non = [c for c in cards_list if not is_joker(c)]
-    if not non:
-        return False
-    suits = set(c[1] for c in non)
-    if len(suits) != 1:
-        return False
-    if len(jokers) == 1:
-        return True
-    return any(c[0] == 'A' for c in non)
-
-
-def can_split_into_two(expanded):
-    n = len(expanded)
-    if n < 6:
-        return False
-    idx = list(range(n))
-    for r in range(3, n - 2):
-        for comb in combinations(idx, r):
-            rest = [i for i in idx if i not in comb]
-            a = [expanded[i] for i in comb]
-            b = [expanded[i] for i in rest]
-            if len(b) < 3:
-                continue
-            a_s = is_straight_combo(a)
-            a_r = is_same_rank_combo(a)
-            b_s = is_straight_combo(b)
-            b_r = is_same_rank_combo(b)
-            if (a_s and b_s) or (a_s and b_r) or (a_r and b_s):
-                return True
-    return False
-
+    w = 1
+    if rank == 7:
+        w = 4
+    if rank in [1, 10]:
+        w = 2
+    if suit == 'gold':
+        return 2*w
+    else:
+        return w
 
 def is_valid_combination(cards_list):
-    if len(cards_list) < 3:
-        return False
-    if is_same_rank_combo(cards_list):
-        return True
-    if is_straight_combo(cards_list):
-        return True
-    if is_four_same_suit_with_ace(cards_list):
-        return True
-    if len(cards_list) >= 5:
-        for card in cards_list:
-            if is_joker(card):
-                continue
-            expanded = cards_list + [card]
-            if can_split_into_two(expanded):
-                return True
-    return False
-
-
-def swipe_partner(table_card, hand):
-    """Индекс карты в руке для свипа со столом (1 карта) или None."""
-    if is_joker(table_card):
-        for i, c in enumerate(hand):
-            if not is_joker(c):
-                return i
-        return None
-    for i, c in enumerate(hand):
-        if is_joker(c):
-            continue
-        if c[0] == table_card[0]:
-            return i
-    return None
-
+    rank_sum = sum(card[0] for card in cards_list)
+    return  rank_sum == 15
 
 def make_deck():
     deck = []
     for s in SUITS:
         for r in RANKS:
             deck.append((r, s))
-    deck.extend([('JOKER', 'red'), ('JOKER', 'red'),
-                 ('JOKER', 'black'), ('JOKER', 'black')])
     random.shuffle(deck)
     return deck
 
@@ -161,7 +58,7 @@ class SweepDurakApp:
         self.root = root
         self.on_exit = on_exit
         self.root.geometry("1100x820")
-        self.root.title("Sweep Durak")
+        self.root.title("Crowmn Heart 2.0")
 
         self.scores = [0, 0, 0, 0]
         self.hands = [[], [], [], []]
@@ -191,6 +88,10 @@ class SweepDurakApp:
 
         self._build_ui()
         self.new_game()
+
+        self.canvas = tk.Canvas(root, bg="#1e5c3a", highlightthickness=0)
+        self.canvas.pack(fill="both", expand=True, padx=8, pady=(0, 8))
+        self.canvas.bind("<Button-1>", self.on_click)
 
     # ---------- UI ----------
     def _build_ui(self):
@@ -359,10 +260,30 @@ class SweepDurakApp:
         x_start = (CANVAS_W - total) / 2
         return [(x_start + i * step, HAND_Y) for i in range(n)]
 
-    def draw_card(self, x, y, card, highlight=False):
+    def draw_card(self, x, y, card, w, h, highlight=False):
         rank, suit = card
-        cards.draw_card(self.canvas, x, y, rank, suit, CARD_W, CARD_H,
-                        highlight=highlight)
+        sym, bg_name, _ = RANKS[rank]
+        fill = RANK_BG.get(suit, "#f5f5f5")
+
+        outline = "#333333"
+        width = 2
+
+        if highlight:
+            x, y = x, y - 8
+            outline = "#00e676"
+            width = 4
+
+        self.canvas.create_rectangle(x, y, x + w, y + h, fill=fill,
+                                     outline=outline, width=width)
+
+        cx, cy = x + w // 2, y + h // 2 + 6
+        self.canvas.create_text(cx, cy, text=sym, fill="#333333",
+                                    font=("TkDefaultFont", 22, "bold"))
+
+        self.canvas.create_rectangle(x + 3, y + 3, x + 25, y + 21,
+                                     fill="#ffffff", outline="#333333", width=1)
+        self.canvas.create_text(x + 14, y + 12, text=str(rank),
+                                fill="#000000", font=("TkDefaultFont", 11, "bold"))
 
     def draw(self):
         self.canvas.delete("all")
@@ -401,11 +322,37 @@ class SweepDurakApp:
                                     fill="#ffe082", anchor="nw",
                                     font=("TkDefaultFont", 10, "bold"))
 
-        for i, (x, y) in enumerate(self.table_positions()):
-            self.draw_card(x, y, self.table[i], highlight=(i in self.selected_table))
+        n = len(self.table)
+        if n:
+            tw = n * (cw + 8)
+            x0 = (w - tw) // 2
+            y0 = h // 2 - ch // 2
+            for k, card in enumerate(self.table):
+                self.draw_card(x0 + k * (cw + 8), y0, card, cw, ch,
+                               highlight=(k in self.selected_table), table=True)
 
-        for i, (x, y) in enumerate(self.hand_positions()):
-            self.draw_card(x, y, self.hands[0][i], highlight=(i == self.selected_hand))
+        for p, (px, py, horiz) in {
+            1: (w // 2 - len(self.hands[1]) * 12, 40, True),
+            2: (50, h // 2 - len(self.hands[2]) * 10, False),
+            3: (w - 80, h // 2 - len(self.hands[3]) * 10, False),
+        }.items():
+            cnt = len(self.hands[p])
+            for k in range(cnt):
+                if horiz:
+                    self.draw_back(px + k * 24, py, 20, 30)
+                else:
+                    self.draw_back(px, py + k * 20, 30, 20)
+
+        hand = self.hands[0]
+        n = len(hand)
+        if n:
+            total_w = n * (cw + 4)
+            x0 = (w - total_w) // 2
+            y0 = h - ch - 30
+            for k, card in enumerate(hand):
+                cx = x0 + k * (cw + 4)
+                self.draw_card(cx, y0, card, cw, ch,
+                               highlight=(self.selected_hand == k))
 
         if self._flash_text:
             self.canvas.create_text(CANVAS_W // 2, 60,
@@ -428,17 +375,7 @@ class SweepDurakApp:
         rank, suit = card
         if rank == 'JOKER':
             return f"Джокер({suit})"
-        return f"{rank}{SUIT_SYM[suit]}"
-
-    def can_swipe_now(self):
-        return all(len(h) <= 1 for h in self.hands)
-
-    def has_swipe_take(self, player):
-        if not self.can_swipe_now():
-            return False
-        if len(self.table) != 1:
-            return False
-        return swipe_partner(self.table[0], self.hands[player]) is not None
+        return f"{rank}{RANK_SYM[rank]}"
 
     def has_valid_take(self, player):
         if self.has_swipe_take(player):
@@ -565,8 +502,6 @@ class SweepDurakApp:
                 and len(self.selected_table) == 1 and len(self.table) == 1):
             tc = self.table[self.selected_table[0]]
             hc = self.hands[0][self.selected_hand]
-            if swipe_partner(tc, [hc]) == 0:
-                take_enabled = True
         if (not take_enabled and self.selected_hand is not None
                 and len(self.selected_table) >= 2):
             combo = [self.hands[0][self.selected_hand]] + \
@@ -581,13 +516,6 @@ class SweepDurakApp:
     def player_take(self):
         if self.selected_hand is None:
             return
-        if (self.can_swipe_now() and len(self.table) == 1
-                and len(self.selected_table) == 1):
-            tc = self.table[self.selected_table[0]]
-            hc = self.hands[0][self.selected_hand]
-            if swipe_partner(tc, [hc]) == 0:
-                self.do_take(0, self.selected_hand, [self.selected_table[0]])
-                return
         if len(self.selected_table) < 2:
             return
         combo = [self.hands[0][self.selected_hand]] + \
@@ -726,39 +654,6 @@ class SweepDurakApp:
         if len(self.hands[p]) == 0:
             self.next_turn()
             return
-
-        # свип: стол = 1 карта
-        if self.can_swipe_now() and len(self.table) == 1:
-            idx = swipe_partner(self.table[0], self.hands[p])
-            if idx is not None:
-                hand_card = self.hands[p][idx]
-                table_card = self.table[0]
-
-                def step_show():
-                    self.hands[p].pop(idx)
-                    self.table.append(hand_card)
-                    self.selected_table = [len(self.table) - 1]
-
-                def step_select():
-                    self.selected_table = [0, len(self.table) - 1]
-
-                def step_take():
-                    for i in sorted([0, len(self.table) - 1], reverse=True):
-                        self.table.pop(i)
-                    w = card_weight(hand_card) + card_weight(table_card)
-                    self.scores[p] += w
-                    self.last_take_player = p
-                    self.log_msg(f"{NAMES[p]} берёт (свип): "
-                                 f"{self.card_str(hand_card)} + {self.card_str(table_card)} (+{w})")
-                    self.selected_table = []
-                    self.scores[p] += 8
-                    self.log_msg(f"Бонус +8 за пустой стол: {NAMES[p]}")
-                    self.update_score()
-                    self.flash_swipe_bonus(p)
-                    self.next_turn()
-
-                self._schedule_steps([step_show, step_select, step_take])
-                return
 
         combo = self.find_best_combo(p)
         if combo:

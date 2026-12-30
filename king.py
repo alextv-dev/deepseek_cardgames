@@ -303,6 +303,44 @@ class KingApp:
         self.begin_choose()
 
     # ---------- Выбор контракта ----------
+    def choose_contract_computer(self, chooser):
+        hand = self.hands[chooser]
+        avail = [c for c in CONTRACTS if c[0] not in self.played[chooser]]
+        if not avail:
+            return None
+
+        # подсчёт карт
+        hearts = sum(1 for c in hand if c[1] == "♥")
+        jacks = sum(1 for c in hand if c[0] == "J")
+        queens = sum(1 for c in hand if c[0] == "Q")
+        has_king = ("K", "♥") in hand
+        # «старшие» карты (A, K, Q, J) — для взяток
+        high = sum(1 for c in hand if RANK_VALUE[c[0]] >= RANK_VALUE["J"])
+        # масть с наибольшим количеством (для козыря)
+        suit_counts = {s: sum(1 for c in hand if c[1] == s) for s in SUITS}
+        best_suit = max(SUITS, key=lambda s: suit_counts[s])
+        trump_cards = suit_counts[best_suit]
+
+        def score(code):
+            if code == "no_tricks":
+                return -high * 2          # меньше старших — лучше
+            if code == "no_hearts":
+                return -hearts * 3        # меньше червей — лучше
+            if code == "no_jacks":
+                return -jacks * 3         # меньше вальтов — лучше
+            if code == "no_queens":
+                return -queens * 3        # меньше дам — лучше
+            if code == "no_king":
+                return -10 if has_king else 0   # К♥ — плохо
+            if code == "no_last2":
+                return -high * 0.5        # нейтрально, но старшие — риск
+            if code in TAKE_MULT:
+                return high * 1.5 + trump_cards * 1.0  # больше старших/козыря — лучше
+            return 0
+
+        best = max(avail, key=lambda c: score(c[0]))
+        return best[0]
+
     def begin_choose(self):
         self.phase = "choose"
         chooser = self.chooser
@@ -773,15 +811,6 @@ class KingApp:
         self.update_score()
         self.draw()
         self.show_deal_table(before, delta, after)
-
-        def after_table():
-            if self.total_deals >= self.max_deals:
-                self.finish_game()
-                return
-            self.dealer = (self.dealer + 1) % 3
-            self.root.after(600, self.new_deal)
-
-        self.show_deal_table(before, delta, after, after_table)
 
     def finish_game(self):
         self.phase = "over"
