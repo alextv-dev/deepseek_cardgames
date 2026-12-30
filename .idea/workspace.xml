@@ -4,9 +4,8 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="bc5c432d-07c9-461e-b7c7-5b95ef8a8fa8" name="Changes" comment="Кинг Выбор контракта компьютером">
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/sweep_durak.py" beforeDir="false" afterPath="$PROJECT_DIR$/sweep_durak.py" afterDir="false" />
+    <list default="true" id="bc5c432d-07c9-461e-b7c7-5b95ef8a8fa8" name="Changes" comment="Свип-дурак. Убрал лишние контракты">
+      <change beforePath="$PROJECT_DIR$/intuition_2_0.py" beforeDir="false" afterPath="$PROJECT_DIR$/intuition_2_0.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -333,7 +332,15 @@
       <option name="project" value="LOCAL" />
       <updated>1798614433825</updated>
     </task>
-    <option name="localTasksCounter" value="34" />
+    <task id="LOCAL-00034" summary="Свип-дурак. Убрал лишние контракты">
+      <option name="closed" value="true" />
+      <created>1798615925387</created>
+      <option name="number" value="00034" />
+      <option name="presentableId" value="LOCAL-00034" />
+      <option name="project" value="LOCAL" />
+      <updated>1798615925387</updated>
+    </task>
+    <option name="localTasksCounter" value="35" />
     <servers />
   </component>
   <component name="Vcs.Log.Tabs.Properties">
@@ -348,7 +355,6 @@
     </option>
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="Добавил Интуицию в лаунчер" />
     <MESSAGE value="Свип-дурак" />
     <MESSAGE value="Свип-дурак Метка веса вынесена на стол" />
     <MESSAGE value="Свип-дурак Пошаговая анимация" />
@@ -373,6 +379,7 @@
     <MESSAGE value="Crownheart 2.0 Скопровал Свип-дурак, как основу" />
     <MESSAGE value="Кинг Таблицу перенёс в боковую панель" />
     <MESSAGE value="Кинг Выбор контракта компьютером" />
-    <option name="LAST_COMMIT_MESSAGE" value="Кинг Выбор контракта компьютером" />
+    <MESSAGE value="Свип-дурак. Убрал лишние контракты" />
+    <option name="LAST_COMMIT_MESSAGE" value="Свип-дурак. Убрал лишние контракты" />
   </component>
 </project>

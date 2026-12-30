@@ -356,69 +356,37 @@ class Intuition2App:
         if not unopened_chips:
             return None
 
+        # 1) фишка: убрать свои
+        not_mine = [i for i in unopened_chips if self.owners[i] != p]
+        if not not_mine:
+            not_mine = unopened_chips  # все свои — берём любую
+        chip_idx = random.choice(not_mine)
+
+        # 2) животное: неоткрытые, убрать свои и неудачные версии по этой фишке
         opened_animals = {self.board[i][0] for i in range(16) if self.opened[i]}
         available = [(e, n) for e, n in ANIMALS if e not in opened_animals]
+
+        # свои животные (на его фишках)
+        my_animals = {self.board[i][0] for i in range(16)
+                      if self.owners[i] == p}
+        available = [(e, n) for e, n in available if e not in my_animals]
+
+        # неудачные версии по этой фишке (из лога)
+        chip_num = chip_idx + 1
+        bad_emojis = set()
+        for cn, pl, emoji, text in self.log_entries:
+            if cn == chip_num and emoji is not None and "Не верно" in text:
+                bad_emojis.add(emoji)
+        available = [(e, n) for e, n in available if e not in bad_emojis]
+
+        # fallback
+        if not available:
+            available = [(e, n) for e, n in ANIMALS if e not in opened_animals]
         if not available:
             return None
 
-        # история: chip_num -> set(emoji версий)
-        history = {}
-        for chip_num, pl, emoji, text in self.log_entries:
-            if chip_num is None or emoji is None:
-                continue
-            history.setdefault(chip_num, set()).add(emoji)
-
-        # число неоткрытых фишек у каждого игрока
-        unopened_by_player = [0, 0, 0, 0]
-        for i in unopened_chips:
-            unopened_by_player[self.owners[i]] += 1
-
-        best = None
-        best_score = -1e9
-
-        for chip_idx in unopened_chips:
-            owner = self.owners[chip_idx]
-            chip_num = chip_idx + 1
-            is_mine = (owner == p)
-            real_emoji = self.board[chip_idx][0]
-
-            if is_mine:
-                expected_points = 0
-            else:
-                expected_points = unopened_by_player[p]
-
-            prob = 1.0 / max(1, len(available))
-
-            for emoji, name in available:
-                if is_mine and emoji == real_emoji:
-                    continue  # обман: не называем своё
-
-                penalty = 0
-                if chip_num in history and emoji in history[chip_num]:
-                    penalty -= 0.5
-
-                bonus = 0
-                for other_num, emojis in history.items():
-                    if other_num != chip_num and emoji in emojis:
-                        bonus += 0.05
-
-                score = expected_points * prob + penalty + bonus
-
-                if is_mine:
-                    score -= 0.2
-
-                if not is_mine:
-                    score += unopened_by_player[owner] * 0.1
-
-                if score > best_score:
-                    best_score = score
-                    best = (chip_idx, emoji, name)
-
-        if best is None:
-            chip_idx = random.choice(unopened_chips)
-            emoji, name = random.choice(available)
-            best = (chip_idx, emoji, name)
-        return best
+        emoji, name = random.choice(available)
+        return (chip_idx, emoji, name)
 
     def computer_move(self):
         if self.phase != "play":
