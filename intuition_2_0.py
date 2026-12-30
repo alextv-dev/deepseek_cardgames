@@ -44,8 +44,9 @@ class Intuition2App:
         self.pending_animal = None
         self.pending_chip = None
 
-        self.log_entries = []   # (chip_num, player, emoji, text)
+        self.log_entries = []
         self.log_filter_var = tk.BooleanVar(value=False)
+        self.last_filter = None
 
         self._build_ui()
         self.new_game()
@@ -72,17 +73,29 @@ class Intuition2App:
         main = tk.Frame(self.root, bg=BG)
         main.pack(fill="both", expand=True, padx=10, pady=(0, 10))
 
-        # слева: лог + кнопка фильтра
-        left = tk.Frame(main, bg=BG, width=300)
+        # слева: лог + кнопки фильтра справа
+        left = tk.Frame(main, bg=BG, width=340)
         left.pack(side="left", fill="y", padx=(0, 8))
         left.pack_propagate(False)
         tk.Label(left, text="Лог", bg=BG, fg=TEXT,
                  font=("TkDefaultFont", 13, "bold")).pack(anchor="w", pady=(0, 4))
 
-        self.log = tk.Text(left, state="disabled", font=("TkDefaultFont", 11),
+        log_row = tk.Frame(left, bg=BG)
+        log_row.pack(fill="both", expand=True)
+
+        filter_col = tk.Frame(log_row, bg=BG)
+        filter_col.pack(side="right", fill="y", padx=(4, 0))
+
+        self.log = tk.Text(log_row, state="disabled", font=("TkDefaultFont", 11),
                            bg="#0e1220", fg="#cfcfcf", wrap="word",
                            highlightthickness=0, borderwidth=0)
-        self.log.pack(fill="both", expand=True)
+        self.log.pack(side="left", fill="both", expand=True)
+
+        for i, (name, color) in enumerate(PLAYERS):
+            tk.Button(filter_col, text=name[:1], bg=color, fg="#000000",
+                      activebackground=color, width=3, height=2,
+                      font=("TkDefaultFont", 10, "bold"),
+                      command=lambda pl=i: self.filter_by_player(pl)).pack(pady=2)
 
         self.log_filter_btn = tk.Button(
             left, text="Фильтр: выкл", command=self.toggle_log_filter,
@@ -134,20 +147,17 @@ class Intuition2App:
     def refresh_log(self):
         self.log.config(state="normal")
         self.log.delete("1.0", "end")
-        if self.selected_chip is None:
-            self.log_filter_var.set(False)
-            self.log_filter_btn.config(text="Фильтр: выкл")
         filter_on = self.log_filter_var.get()
-        sel_num = (self.selected_chip + 1) if self.selected_chip is not None else None
-        sel_is_open = self.opened[self.selected_chip] if self.selected_chip is not None else False
-        sel_owner = self.owners[self.selected_chip] if self.selected_chip is not None else None
+        lf = getattr(self, "last_filter", None)
         for chip_num, pl, emoji, text in self.log_entries:
             if filter_on:
-                if sel_is_open:
-                    if pl != sel_owner:
+                if lf is None:
+                    pass
+                elif lf[0] == "chip":
+                    if chip_num != lf[1]:
                         continue
-                else:
-                    if sel_num is None or chip_num != sel_num:
+                elif lf[0] == "player":
+                    if pl != lf[1]:
                         continue
             self.log.insert("end", text + "\n")
         self.log.see("end")
@@ -159,6 +169,14 @@ class Intuition2App:
             self.log_filter_btn.config(text="Фильтр: вкл")
         else:
             self.log_filter_btn.config(text="Фильтр: выкл")
+        self.refresh_log()
+
+    def filter_by_player(self, player_idx):
+        self.selected_chip = None
+        self.last_filter = ("player", player_idx)
+        self.log_filter_var.set(True)
+        self.log_filter_btn.config(text="Фильтр: вкл")
+        self.draw()
         self.refresh_log()
 
     def update_scores(self):
@@ -182,6 +200,9 @@ class Intuition2App:
         self.pending_animal = None
         self.pending_chip = None
         self.log_entries = []
+        self.last_filter = None
+        self.log_filter_var.set(False)
+        self.log_filter_btn.config(text="Фильтр: выкл")
 
         for i in range(16):
             if self.owners[i] == 0:
@@ -258,6 +279,10 @@ class Intuition2App:
         if idx is None:
             return
         self.selected_chip = idx
+        if self.opened[idx]:
+            self.last_filter = ("player", self.owners[idx])
+        else:
+            self.last_filter = ("chip", idx + 1)
         self.log_filter_var.set(True)
         self.log_filter_btn.config(text="Фильтр: вкл")
         self.draw()
@@ -350,28 +375,23 @@ class Intuition2App:
             self.show_buttons()
             self.set_status("Ход: Я — выберите фишку")
 
-    # ---------- Эвристика компьютера (уровень 4) ----------
+    # ---------- Эвристика компьютера ----------
     def choose_computer_move(self, p):
         unopened_chips = [i for i in range(16) if not self.opened[i]]
         if not unopened_chips:
             return None
 
-        # 1) фишка: убрать свои
         not_mine = [i for i in unopened_chips if self.owners[i] != p]
         if not not_mine:
-            not_mine = unopened_chips  # все свои — берём любую
+            not_mine = unopened_chips
         chip_idx = random.choice(not_mine)
 
-        # 2) животное: неоткрытые, убрать свои и неудачные версии по этой фишке
         opened_animals = {self.board[i][0] for i in range(16) if self.opened[i]}
         available = [(e, n) for e, n in ANIMALS if e not in opened_animals]
 
-        # свои животные (на его фишках)
-        my_animals = {self.board[i][0] for i in range(16)
-                      if self.owners[i] == p}
+        my_animals = {self.board[i][0] for i in range(16) if self.owners[i] == p}
         available = [(e, n) for e, n in available if e not in my_animals]
 
-        # неудачные версии по этой фишке (из лога)
         chip_num = chip_idx + 1
         bad_emojis = set()
         for cn, pl, emoji, text in self.log_entries:
@@ -379,7 +399,6 @@ class Intuition2App:
                 bad_emojis.add(emoji)
         available = [(e, n) for e, n in available if e not in bad_emojis]
 
-        # fallback
         if not available:
             available = [(e, n) for e, n in ANIMALS if e not in opened_animals]
         if not available:
@@ -405,6 +424,7 @@ class Intuition2App:
         status_text = f"{PLAYERS[p][0]} — {chip_idx + 1} — {name}"
         self.set_status(status_text)
         self.selected_chip = chip_idx
+        self.last_filter = ("chip", chip_idx + 1)
         self.draw()
         self.refresh_log()
         self.root.after(1000, lambda: self._computer_finish(p, chip_idx, emoji, name))
