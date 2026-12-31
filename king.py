@@ -523,6 +523,11 @@ class KingApp:
         if self.trick_no == 10:
             self.finish_deal()
             return
+        # пропуск игроков с пустой рукой
+        tries = 0
+        while len(self.hands[self.turn]) == 0 and tries < 3:
+            self.turn = (self.turn + 1) % 3
+            tries += 1
         if self.turn == 0:
             self.set_actions("Ваш ход — клик по карте в руке", [])
             self.draw()
