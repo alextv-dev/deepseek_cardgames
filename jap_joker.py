@@ -88,22 +88,27 @@ class JokerApp:
         tk.Entry(top, textvariable=self.target_var, width=4).pack(side="right")
         tk.Button(top, text="Применить", command=self.apply_target).pack(side="right", padx=4)
         tk.Button(top, text="Меню", command=self.exit_to_menu).pack(side="right", padx=4)
-
         tk.Button(top, text="Сохранить", command=self.save_game).pack(side="right", padx=2)
         tk.Button(top, text="Загрузить", command=self.load_game).pack(side="right", padx=2)
 
-        self.canvas = tk.Canvas(self.root, bg="#1e5c3a", highlightthickness=0)
-        self.canvas.pack(fill="both", expand=True, padx=8, pady=(0, 8))
+        main = tk.Frame(self.root)
+        main.pack(fill="both", expand=True, padx=8, pady=(0, 8))
+
+        self.canvas = tk.Canvas(main, bg="#1e5c3a", highlightthickness=0)
+        self.canvas.pack(side="left", fill="both", expand=True)
         self.canvas.bind("<Button-1>", self.on_click)
 
-        mid = tk.Frame(self.root, padx=8, pady=4)
-        mid.pack(fill="x")
-        self.action_label = tk.Label(mid, text="", fg="#333333")
-        self.action_label.pack(side="left")
-        self.btn_play = tk.Button(mid, text="Ходить", command=self.confirm_play,
-                                  state="disabled", font=("TkDefaultFont", 11, "bold"),
-                                  padx=10, pady=4)
-        self.btn_play.pack(side="right")
+        self.side_panel = tk.Frame(main, width=280)
+        self.side_panel.pack(side="right", fill="y", padx=(8, 0))
+        self.side_panel.pack_propagate(False)
+
+        self.action_label = tk.Label(self.side_panel, text="",
+                                     font=("TkDefaultFont", 12, "bold"),
+                                     wraplength=270, justify="left")
+        self.action_label.pack(anchor="w", pady=(0, 6))
+
+        self.action_buttons = tk.Frame(self.side_panel)
+        self.action_buttons.pack(fill="x")
 
         self.log = tk.Text(self.root, height=5, state="disabled",
                            font=("TkDefaultFont", 9))
@@ -120,8 +125,16 @@ class JokerApp:
             text=f"Вы: {self.scores[0]}   |   Тануки: {self.scores[1]}   (цель {self.target})"
         )
 
-    def set_actions(self, label):
+    def set_actions(self, label, buttons=None):
         self.action_label.config(text=label)
+        for w in self.action_buttons.winfo_children():
+            w.destroy()
+        if buttons:
+            for text, cmd in buttons:
+                tk.Button(self.action_buttons, text=text, command=cmd,
+                          font=("TkDefaultFont", 12, "bold"),
+                          padx=10, pady=8, wraplength=260,
+                          justify="left", anchor="w").pack(fill="x", pady=2)
 
     def exit_to_menu(self):
         if self.on_exit:
@@ -152,7 +165,6 @@ class JokerApp:
         self.selected_hand = None
         self.selected_stack = None
         self._pending_joker = None
-        self.btn_play.config(state="disabled")
 
         fp = self.first_player
         self.hands[fp] = [deck.pop() for _ in range(4)]
@@ -177,24 +189,28 @@ class JokerApp:
         suit = max(SUITS, key=lambda s: counts[s])
         self.choose_trump(suit)
 
-    def show_trump_buttons(self):
-        for w in self._trump_buttons:
+    def _suit_block(self, on_click, bottom_text, bottom_cmd):
+        for w in self.action_buttons.winfo_children():
             w.destroy()
-        self._trump_buttons = []
-        frame = tk.Frame(self.root)
-        frame.pack(fill="x", padx=8, pady=(0, 4))
-        self._trump_buttons.append(frame)
-        for s in SUITS:
-            tk.Button(frame, text=s, width=4, font=("TkDefaultFont", 14, "bold"),
-                      command=lambda suit=s: self.choose_trump(suit)).pack(side="left", padx=2)
-        tk.Button(frame, text="Без козыря", font=("TkDefaultFont", 11),
-                  command=lambda: self.choose_trump(None)).pack(side="left", padx=6)
+        block = tk.Frame(self.action_buttons)
+        block.pack(anchor="w")
+        row1 = tk.Frame(block)
+        row1.pack(anchor="w")
+        row2 = tk.Frame(block)
+        row2.pack(anchor="w")
+        for i, s in enumerate(SUITS):
+            parent = row1 if i < 2 else row2
+            tk.Button(parent, text=s, width=4, height=2,
+                      font=("TkDefaultFont", 18, "bold"),
+                      command=lambda suit=s: on_click(suit)).pack(side="left", padx=4, pady=4)
+        tk.Button(block, text=bottom_text, font=("TkDefaultFont", 12, "bold"),
+                  command=bottom_cmd).pack(fill="x", pady=(6, 2))
+
+    def show_trump_buttons(self):
+        self._suit_block(self.choose_trump, "Без козыря",
+                         lambda: self.choose_trump(None))
 
     def choose_trump(self, suit):
-        for w in self._trump_buttons:
-            w.destroy()
-        self._trump_buttons = []
-
         self.trump = suit
         self.log_msg(f"Козырь: {suit if suit else 'Без козыря'}")
         self.set_actions("")
@@ -226,9 +242,8 @@ class JokerApp:
         self.selected_hand = None
         self.selected_stack = None
         self._pending_joker = None
-        self.btn_play.config(state="disabled")
         if self.turn == 0:
-            self.set_actions("Ваш ход — выберите карту и нажмите «Ходить»")
+            self.set_actions("Ваш ход — клик по карте")
             self.draw()
         else:
             self.set_actions("Ходит Тануки…")
@@ -287,23 +302,15 @@ class JokerApp:
 
         idx = self.hand_card_at(event.x, event.y)
         if idx is not None:
-            if self.selected_hand == idx:
-                self.confirm_play()
-                return
             self.selected_hand = idx
             self.selected_stack = None
-            self.btn_play.config(state="normal")
-            self.draw()
+            self.confirm_play()
             return
         si = self.stack_card_at(event.x, event.y, 0)
         if si is not None:
-            if self.selected_stack == si:
-                self.confirm_play()
-                return
             self.selected_stack = si
             self.selected_hand = None
-            self.btn_play.config(state="normal")
-            self.draw()
+            self.confirm_play()
             return
 
     def hand_card_at(self, x, y):
@@ -360,7 +367,6 @@ class JokerApp:
             return
         self.selected_hand = None
         self.selected_stack = None
-        self.btn_play.config(state="disabled")
         if is_joker(card) and not self.table:
             self.ask_named_suit(card, source)
             return
@@ -372,21 +378,10 @@ class JokerApp:
         self.show_suit_buttons()
 
     def show_suit_buttons(self):
-        for w in self._suit_buttons:
-            w.destroy()
-        self._suit_buttons = []
-        frame = tk.Frame(self.root)
-        frame.pack(fill="x", padx=8, pady=(0, 4))
-        self._suit_buttons.append(frame)
-        for s in SUITS:
-            tk.Button(frame, text=s, width=4, font=("TkDefaultFont", 14, "bold"),
-                      command=lambda suit=s: self.choose_named_suit(suit)).pack(side="left", padx=2)
-        tk.Button(frame, text="Отмена", command=self.cancel_named_suit).pack(side="left", padx=6)
+        self._suit_block(self.choose_named_suit, "Отмена",
+                         self.cancel_named_suit)
 
     def choose_named_suit(self, suit):
-        for w in self._suit_buttons:
-            w.destroy()
-        self._suit_buttons = []
         self.named_suit = suit
         card, source = self._pending_joker
         self._pending_joker = None
@@ -394,11 +389,8 @@ class JokerApp:
         self.play_card(0, source, card)
 
     def cancel_named_suit(self):
-        for w in self._suit_buttons:
-            w.destroy()
-        self._suit_buttons = []
         self._pending_joker = None
-        self.set_actions("Ваш ход — выберите карту и нажмите «Ходить»")
+        self.set_actions("Ваш ход — клик по карте")
 
     def play_card(self, player, source, card):
         if source == "hand":
@@ -440,14 +432,12 @@ class JokerApp:
 
         if is_joker(c0) and is_joker(c1):
             return p1
-
         if is_joker(c0):
             if not is_joker(c1):
                 r1, s1 = c1
                 if self.trump is not None and s1 == self.trump and self.named_suit != self.trump:
                     return p1
             return p0
-
         if is_joker(c1):
             return p1
 
@@ -512,6 +502,24 @@ class JokerApp:
         return False
 
     # ---------- Подсчёт ----------
+    def show_deal_result(self, before, delta, after, on_close):
+        for w in self.action_buttons.winfo_children():
+            w.destroy()
+        self.action_label.config(text="Итог сдачи:")
+        text = tk.Text(self.action_buttons, font=("Courier", 11),
+                       width=36, height=5,
+                       bg="#0e1220", fg="#cfcfcf",
+                       highlightthickness=0, borderwidth=0)
+        text.pack(fill="x", pady=4)
+        text.insert("end", "Игрок     | До | Сдача | Итог\n")
+        text.insert("end", "-" * 34 + "\n")
+        for i in range(2):
+            text.insert("end", f"{self.names[i]:<8} | {before[i]:>2} | "
+                               f"{delta[i]:>+4} | {after[i]:>3}\n")
+        text.config(state="disabled")
+        tk.Button(self.action_buttons, text="OK", command=on_close,
+                  font=("TkDefaultFont", 12, "bold")).pack(fill="x", pady=(4, 0))
+
     def finish_deal(self):
         counts = [0, 0]
         for w, _ in self.tricks:
@@ -521,17 +529,22 @@ class JokerApp:
             delta[0] = counts[0] - 9
         elif counts[1] > 9:
             delta[1] = counts[1] - 9
+        before = self.scores[:]
         for i in range(2):
             self.scores[i] += delta[i]
+        after = self.scores[:]
         self.log_msg(f"Итог сдачи: Вы {delta[0]:+d}, Тануки {delta[1]:+d}")
         self.update_score()
         self.draw()
 
-        if max(self.scores) >= self.target:
-            self.finish_game()
-            return
-        self.first_player = 1 - self.first_player
-        self.root.after(800, self.new_deal)
+        def after_table():
+            if max(self.scores) >= self.target:
+                self.finish_game()
+                return
+            self.first_player = 1 - self.first_player
+            self.root.after(600, self.new_deal)
+
+        self.show_deal_result(before, delta, after, after_table)
 
     def finish_game(self):
         self.phase = "over"
@@ -554,7 +567,6 @@ class JokerApp:
     def serialize_state(self):
         def c2s(c):
             return f"{c[0]}|{c[1]}"
-
         return {
             "target": self.target,
             "scores": self.scores,
@@ -620,7 +632,6 @@ class JokerApp:
         self.update_score()
         self.draw()
         self.set_actions("")
-        self.btn_play.config(state="disabled")
         self.log_msg("Игра загружена")
 
         if self.phase == "play":
