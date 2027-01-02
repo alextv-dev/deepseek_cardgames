@@ -123,6 +123,8 @@ class CardsApp:
         self.anim_delay = 450
         self.anim_pause = 250
 
+        self.turn_snapshot = None
+
         top = tk.Frame(root, padx=8, pady=6)
         top.pack(fill="x")
         self.info = tk.Label(top, text="", font=("TkDefaultFont", 11, "bold"))
@@ -204,6 +206,7 @@ class CardsApp:
         self._anim_queue = []
         self._anim_running = False
         self._computer_actions = 0
+        self.turn_snapshot = None
 
         self.log.config(state="normal")
         self.log.delete("1.0", "end")
@@ -232,6 +235,11 @@ class CardsApp:
     def begin_turn(self):
         self.selected_hand = None
         self.selected_table = []
+        self.turn_snapshot = (
+            [list(h) for h in self.hands],
+            list(self.table),
+            list(self.scores),
+        )
 
         if all(len(h) == 0 for h in self.hands):
             self.finish()
@@ -249,10 +257,29 @@ class CardsApp:
             self._computer_actions = 0
             self.root.after(self.anim_pause, self.computer_move)
 
+    def undo_turn(self):
+        if self.turn_snapshot is None:
+            return
+        if self._anim_running:
+            return
+        hands, table, scores = self.turn_snapshot
+        self.hands = [list(h) for h in hands]
+        self.table = list(table)
+        self.scores = list(scores)
+        self.selected_hand = None
+        self.selected_table = []
+        self._anim_queue = []
+        self._anim_running = False
+        self.update_score()
+        self.draw()
+        self.player_turn_ui()
+
     def player_turn_ui(self):
         for w in self.action_buttons.winfo_children():
             w.destroy()
         self.action_label.config(text="Выберите действие:")
+        tk.Button(self.action_buttons, text="↩ Отменить",
+                  command=self.undo_turn).pack(side="left", padx=2)
         tk.Button(self.action_buttons, text="🗑 Сбросить",
                   command=self.player_discard).pack(side="left", padx=2)
         if self.can_merge_available():
@@ -275,10 +302,14 @@ class CardsApp:
             return
         hc = self.hands[0][self.selected_hand]
         tc = self.table[self.selected_table[0]]
-        if is_pair(hc, tc):
-            self.take_pair(0, self.selected_hand, self.selected_table[0])
-        else:
+        if not is_pair(hc, tc):
             self.log_msg("Эти карты не образуют пару")
+            return
+        if not self.can_finish_by_take(hc, tc):
+            messagebox.showinfo("Нельзя завершить ход",
+                                "На столе останутся карты с флагом «рука»")
+            return
+        self.take_pair(0, self.selected_hand, self.selected_table[0])
 
     def on_click(self, event):
         if self.phase != "play" or self.turn != 0:
@@ -307,6 +338,10 @@ class CardsApp:
         if self.selected_hand is None:
             self.log_msg("Сначала выберите карту в руке")
             return
+        if not self.can_finish_by_discard():
+            messagebox.showinfo("Нельзя завершить ход",
+                                "На столе есть карты с флагом «рука» — сначала заберите их")
+            return
         self.discard(0, self.selected_hand)
 
     def take_pair(self, player, hand_idx, table_idx):
@@ -326,6 +361,13 @@ class CardsApp:
     def take_pair_from_table(self, player, i, j):
         a = self.table[i]
         b = self.table[j]
+        if not can_take_pair_table(a, b):
+            self.log_msg("Эти карты не образуют пару")
+            return
+        if player == 0 and not self.can_finish_by_take_table(a, b):
+            messagebox.showinfo("Нельзя завершить ход",
+                                "На столе останутся карты с флагом «рука»")
+            return
         for idx in sorted([i, j], reverse=True):
             self.table.pop(idx)
         w = card_weight(a) + card_weight(b)
@@ -350,6 +392,69 @@ class CardsApp:
         self.selected_hand = None
         self.selected_table = []
         self.next_turn()
+
+    # ---------- Проверки завершения хода ----------
+    def hand_flags_on_table(self):
+        return [c for c in self.table if c[2]]
+
+    def can_finish_by_take(self, hand_card, table_card):
+        if not is_pair(hand_card, table_card):
+            return False
+        rest = [c for c in self.table if c is not table_card]
+        return not any(c[2] for c in rest)
+
+    def can_finish_by_take_table(self, a, b):
+        if not can_take_pair_table(a, b):
+            return False
+        rest = [c for c in self.table if c is not a and c is not b]
+        return not any(c[2] for c in rest)
+
+    def can_finish_by_discard(self):
+        return not any(c[2] for c in self.table)
+
+    def _has_finish_option(self, player, hand, table):
+        flags = [c for c in table if c[2]]
+        if not flags:
+            if hand:
+                return True
+            for i, c in enumerate(hand):
+                for j, t in enumerate(table):
+                    if is_pair(c, t):
+                        return True
+            for i in range(len(table)):
+                for j in range(i + 1, len(table)):
+                    if can_take_pair_table(table[i], table[j]):
+                        return True
+            return False
+        if len(flags) == 1:
+            f = flags[0]
+            for i, c in enumerate(hand):
+                if is_pair(c, f):
+                    rest = [c2 for c2 in table if c2 is not f]
+                    if not any(c2[2] for c2 in rest):
+                        return True
+            for j, t in enumerate(table):
+                if t is f:
+                    continue
+                if can_take_pair_table(f, t):
+                    rest = [c2 for c2 in table if c2 is not f and c2 is not t]
+                    if not any(c2[2] for c2 in rest):
+                        return True
+            return False
+        return False
+
+    def can_finish_after_merge_hand(self, player, hand_idx, table_idx, result):
+        hc = self.hands[player][hand_idx]
+        tc = self.table[table_idx]
+        new_table = [c for i, c in enumerate(self.table) if i != table_idx]
+        new_table.append((result[0], result[1], True))
+        new_hand = [c for i, c in enumerate(self.hands[player]) if i != hand_idx]
+        return self._has_finish_option(player, new_hand, new_table)
+
+    def can_finish_after_merge_table(self, player, i, j, result):
+        new_table = [c for k, c in enumerate(self.table) if k not in (i, j)]
+        new_table.append((result[0], result[1], result[2]))
+        return self._has_finish_option(player, self.hands[player], new_table)
 
     # ---------- Анимация компьютера ----------
     def _schedule_steps(self, steps, delay=None):
@@ -377,42 +482,40 @@ class CardsApp:
 
         self._computer_actions += 1
         if self._computer_actions > 20:
-            self.log_msg(f"{self.names[p]}: слишком много действий — принудительный сброс")
-            if hand:
-                self.discard(p, random.randrange(len(hand)))
-            else:
-                self.next_turn()
+            self.log_msg(f"{self.names[p]}: слишком много действий — пропуск хода")
+            self.next_turn()
             return
 
         for i, c in enumerate(hand):
             for j, t in enumerate(self.table):
                 res = can_merge_with_hand(t, c, self.table)
-                if res is not None:
+                if res is not None and self.can_finish_after_merge_hand(p, i, j, res):
                     self._anim_merge_hand(p, i, j, res)
                     return
 
         for i in range(len(self.table)):
             for j in range(i + 1, len(self.table)):
                 res = can_merge(self.table[i], self.table[j])
-                if res is not None:
+                if res is not None and self.can_finish_after_merge_table(p, i, j, res):
                     self._anim_merge_table(p, i, j, res)
                     return
 
         for i, c in enumerate(hand):
             for j, t in enumerate(self.table):
-                if can_take_pair_hand(c, t):
+                if self.can_finish_by_take(c, t):
                     self._anim_take_pair_hand(p, i, j)
                     return
 
         for i in range(len(self.table)):
             for j in range(i + 1, len(self.table)):
-                if can_take_pair_table(self.table[i], self.table[j]):
+                if self.can_finish_by_take_table(self.table[i], self.table[j]):
                     self._anim_take_pair_table(p, i, j)
                     return
 
-        if hand:
+        if hand and self.can_finish_by_discard():
             self.discard(p, random.randrange(len(hand)))
         else:
+            self.log_msg(f"{self.names[p]}: нет корректного завершения хода — пропуск")
             self.next_turn()
 
     def _anim_merge_hand(self, player, hand_idx, table_idx, result):
@@ -438,7 +541,7 @@ class CardsApp:
                 f"{self.names[player]} объединяет {self.card_str(a)} + {self.card_str(b)} "
                 f"→ {self.card_str(result_card)}"
             )
-            self.next_turn()
+            self.root.after(self.anim_pause, self.computer_move)
 
         self._schedule_steps([step_show, step_select, step_merge])
 
@@ -562,7 +665,11 @@ class CardsApp:
         )
         self.selected_hand = None
         self.selected_table = []
-        self.next_turn()
+        self.draw()
+        if self.turn == 0:
+            self.player_turn_ui()
+        else:
+            self.root.after(self.anim_pause, self.computer_move)
 
     def do_merge_table(self, i, j, result):
         a = self.table[i]
