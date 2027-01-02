@@ -125,6 +125,9 @@ class CardsApp:
 
         self.turn_snapshot = None
 
+        self._flash_text = None
+        self._flash_after = None
+
         top = tk.Frame(root, padx=8, pady=6)
         top.pack(fill="x")
         self.info = tk.Label(top, text="", font=("TkDefaultFont", 11, "bold"))
@@ -189,6 +192,19 @@ class CardsApp:
         except ValueError:
             self.log_msg("Скорость: введите целые числа")
 
+    # ---------- Вспышка свипа ----------
+    def flash_swipe_bonus(self, player):
+        self._flash_text = f"Свип +8! ({self.names[player]})"
+        self.draw()
+        if self._flash_after is not None:
+            self.root.after_cancel(self._flash_after)
+        self._flash_after = self.root.after(500, self.clear_flash)
+
+    def clear_flash(self):
+        self._flash_text = None
+        self._flash_after = None
+        self.draw()
+
     # ---------- Раздача ----------
     def deal(self):
         deck = make_deck()
@@ -207,6 +223,8 @@ class CardsApp:
         self._anim_running = False
         self._computer_actions = 0
         self.turn_snapshot = None
+        self._flash_text = None
+        self._flash_after = None
 
         self.log.config(state="normal")
         self.log.delete("1.0", "end")
@@ -285,31 +303,44 @@ class CardsApp:
         if self.can_merge_available():
             tk.Button(self.action_buttons, text="🔗 Объединить",
                       command=self.player_merge).pack(side="left", padx=2)
+        # одна кнопка "Взять"
+        if self.can_take_now():
+            tk.Button(self.action_buttons, text="🤝 Взять",
+                      command=self.player_take).pack(side="left", padx=2)
+
+    def can_take_now(self):
         if self.selected_hand is not None and len(self.selected_table) == 1:
             hc = self.hands[0][self.selected_hand]
             tc = self.table[self.selected_table[0]]
             if can_take_pair_hand(hc, tc):
-                tk.Button(self.action_buttons, text="🤝 Взять пару",
-                          command=self.player_take_pair).pack(side="left", padx=2)
+                return True
         if len(self.selected_table) == 2:
             i, j = sorted(self.selected_table)
             if can_take_pair_table(self.table[i], self.table[j]):
-                tk.Button(self.action_buttons, text="🤝 Взять пару со стола",
-                          command=lambda: self.take_pair_from_table(0, i, j)).pack(side="left", padx=2)
+                return True
+        return False
 
-    def player_take_pair(self):
-        if self.selected_hand is None or len(self.selected_table) != 1:
-            return
-        hc = self.hands[0][self.selected_hand]
-        tc = self.table[self.selected_table[0]]
-        if not is_pair(hc, tc):
-            self.log_msg("Эти карты не образуют пару")
-            return
-        if not self.can_finish_by_take(hc, tc):
-            messagebox.showinfo("Нельзя завершить ход",
-                                "На столе останутся карты с флагом «рука»")
-            return
-        self.take_pair(0, self.selected_hand, self.selected_table[0])
+    def player_take(self):
+        if self.selected_hand is not None and len(self.selected_table) == 1:
+            hc = self.hands[0][self.selected_hand]
+            tc = self.table[self.selected_table[0]]
+            if is_pair(hc, tc):
+                if not self.can_finish_by_take(hc, tc):
+                    messagebox.showinfo("Нельзя завершить ход",
+                                        "На столе останутся карты с флагом «рука»")
+                    return
+                self.take_pair(0, self.selected_hand, self.selected_table[0])
+                return
+        if len(self.selected_table) == 2:
+            i, j = sorted(self.selected_table)
+            if can_take_pair_table(self.table[i], self.table[j]):
+                if not self.can_finish_by_take_table(self.table[i], self.table[j]):
+                    messagebox.showinfo("Нельзя завершить ход",
+                                        "На столе останутся карты с флагом «рука»")
+                    return
+                self.take_pair_from_table(0, i, j)
+                return
+        self.log_msg("Эти карты не образуют пару")
 
     def on_click(self, event):
         if self.phase != "play" or self.turn != 0:
@@ -356,6 +387,12 @@ class CardsApp:
         )
         self.selected_hand = None
         self.selected_table = []
+        if not self.table:
+            self.scores[player] += 8
+            self.log_msg(f"Свип +8: {self.names[player]}")
+            self.flash_swipe_bonus(player)
+        self.update_score()
+        self.draw()
         self.next_turn()
 
     def take_pair_from_table(self, player, i, j):
@@ -363,10 +400,6 @@ class CardsApp:
         b = self.table[j]
         if not can_take_pair_table(a, b):
             self.log_msg("Эти карты не образуют пару")
-            return
-        if player == 0 and not self.can_finish_by_take_table(a, b):
-            messagebox.showinfo("Нельзя завершить ход",
-                                "На столе останутся карты с флагом «рука»")
             return
         for idx in sorted([i, j], reverse=True):
             self.table.pop(idx)
@@ -379,11 +412,13 @@ class CardsApp:
         )
         self.selected_hand = None
         self.selected_table = []
+        if not self.table:
+            self.scores[player] += 8
+            self.log_msg(f"Свип +8: {self.names[player]}")
+            self.flash_swipe_bonus(player)
+        self.update_score()
         self.draw()
-        if self.turn == 0:
-            self.player_turn_ui()
-        else:
-            self.root.after(self.anim_pause, self.computer_move)
+        self.next_turn()
 
     def discard(self, player, hand_idx):
         card = self.hands[player].pop(hand_idx)
@@ -588,6 +623,12 @@ class CardsApp:
                 f"{self.names[player]} берёт пару: {self.card_str(hand_card)} + "
                 f"{self.card_str(target_card)} (+{w})"
             )
+            if not self.table:
+                self.scores[player] += 8
+                self.log_msg(f"Свип +8: {self.names[player]}")
+                self.flash_swipe_bonus(player)
+            self.update_score()
+            self.draw()
             self.next_turn()
 
         self._schedule_steps([step_show, step_select, step_take])
@@ -610,7 +651,13 @@ class CardsApp:
                 f"{self.names[player]} берёт пару со стола: {self.card_str(a)} + "
                 f"{self.card_str(b)} (+{w})"
             )
-            self.root.after(self.anim_pause, self.computer_move)
+            if not self.table:
+                self.scores[player] += 8
+                self.log_msg(f"Свип +8: {self.names[player]}")
+                self.flash_swipe_bonus(player)
+            self.update_score()
+            self.draw()
+            self.next_turn()
 
         self._schedule_steps([step_select, step_take])
 
@@ -771,6 +818,12 @@ class CardsApp:
                 cx = x0 + k * (cw + 4)
                 self.draw_card(cx, y0, card, cw, ch,
                                highlight=(self.selected_hand == k))
+
+        if self._flash_text:
+            self.canvas.create_text(w // 2, 60,
+                                    text=self._flash_text,
+                                    fill="#ffe082",
+                                    font=("TkDefaultFont", 20, "bold"))
 
     def draw_card(self, x, y, card, w, h, highlight=False, table=False):
         rank, suit, flag = card
