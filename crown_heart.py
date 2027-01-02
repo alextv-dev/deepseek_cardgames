@@ -303,7 +303,6 @@ class CardsApp:
         if self.can_merge_available():
             tk.Button(self.action_buttons, text="🔗 Объединить",
                       command=self.player_merge).pack(side="left", padx=2)
-        # одна кнопка "Взять"
         if self.can_take_now():
             tk.Button(self.action_buttons, text="🤝 Взять",
                       command=self.player_take).pack(side="left", padx=2)
@@ -314,7 +313,7 @@ class CardsApp:
             tc = self.table[self.selected_table[0]]
             if can_take_pair_hand(hc, tc):
                 return True
-        if len(self.selected_table) == 2:
+        if len(self.selected_table) == 2 and self.selected_hand is None:
             i, j = sorted(self.selected_table)
             if can_take_pair_table(self.table[i], self.table[j]):
                 return True
@@ -331,7 +330,7 @@ class CardsApp:
                     return
                 self.take_pair(0, self.selected_hand, self.selected_table[0])
                 return
-        if len(self.selected_table) == 2:
+        if len(self.selected_table) == 2 and self.selected_hand is None:
             i, j = sorted(self.selected_table)
             if can_take_pair_table(self.table[i], self.table[j]):
                 if not self.can_finish_by_take_table(self.table[i], self.table[j]):
@@ -350,17 +349,27 @@ class CardsApp:
         changed = False
         idx = self.card_at(event.x, event.y, self.hands[0], bottom=True)
         if idx is not None:
-            self.selected_hand = None if self.selected_hand == idx else idx
+            if self.selected_hand == idx:
+                self.selected_hand = None
+            else:
+                self.selected_hand = idx
+                if len(self.selected_table) >= 2:
+                    self.selected_table = []
             changed = True
         tidx = self.table_card_at(event.x, event.y)
         if tidx is not None:
-            if tidx in self.selected_table:
-                self.selected_table.remove(tidx)
-                changed = True
+            if self.selected_hand is not None:
+                # рука выбрана — только 1 стол
+                if tidx in self.selected_table:
+                    self.selected_table.remove(tidx)
+                else:
+                    self.selected_table = [tidx]
             else:
-                if len(self.selected_table) < 2:
+                if tidx in self.selected_table:
+                    self.selected_table.remove(tidx)
+                elif len(self.selected_table) < 2:
                     self.selected_table.append(tidx)
-                    changed = True
+            changed = True
         if changed:
             self.draw()
             self.player_turn_ui()
@@ -663,6 +672,15 @@ class CardsApp:
 
     # ---------- Доступность действий ----------
     def can_merge_available(self):
+        if self.selected_hand is not None and len(self.selected_table) == 1:
+            hc = self.hands[0][self.selected_hand]
+            tc = self.table[self.selected_table[0]]
+            if can_merge_with_hand(tc, hc, self.table) is not None:
+                return True
+        if len(self.selected_table) == 2 and self.selected_hand is None:
+            i, j = sorted(self.selected_table)
+            if can_merge(self.table[i], self.table[j]) is not None:
+                return True
         for i, c in enumerate(self.hands[0]):
             for j, t in enumerate(self.table):
                 if can_merge_with_hand(t, c, self.table) is not None:
@@ -681,25 +699,17 @@ class CardsApp:
             if res is not None:
                 self.do_merge(0, self.selected_hand, self.selected_table[0], res)
                 return
-        if len(self.selected_table) == 2:
+            self.log_msg("Эти карты нельзя объединить")
+            return
+        if len(self.selected_table) == 2 and self.selected_hand is None:
             i, j = sorted(self.selected_table)
             res = can_merge(self.table[i], self.table[j])
             if res is not None:
                 self.do_merge_table(i, j, res)
                 return
-        for i, c in enumerate(self.hands[0]):
-            for j, t in enumerate(self.table):
-                res = can_merge_with_hand(t, c, self.table)
-                if res is not None:
-                    self.do_merge(0, i, j, res)
-                    return
-        for i in range(len(self.table)):
-            for j in range(i + 1, len(self.table)):
-                res = can_merge(self.table[i], self.table[j])
-                if res is not None:
-                    self.do_merge_table(i, j, res)
-                    return
-        self.log_msg("Нет доступного объединения")
+            self.log_msg("Эти карты нельзя объединить")
+            return
+        self.log_msg("Выберите карты для объединения")
 
     def do_merge(self, player, hand_idx, table_idx, result):
         hc = self.hands[player].pop(hand_idx)
